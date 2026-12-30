@@ -58,6 +58,23 @@ th{border:0;color:var(--mute);font-size:13px}
 td:not(:first-child),th:not(:first-child){text-align:right}
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);background:#262622;color:#fff;border:1px solid #55554d;border-radius:12px;padding:8px 14px;display:flex;gap:12px;align-items:center;z-index:2000;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 #toast button{background:none;border:0;color:#5eead4;padding:6px}
+dialog{width:min(640px,100vw);max-width:100vw;max-height:100dvh;margin:auto;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dhead{position:sticky;top:0;z-index:2;display:flex;gap:10px;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.dhead b{font-size:18px;overflow-wrap:anywhere}
+.dbody{padding:14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:19px;overflow-wrap:anywhere}
+.owe{color:var(--todo);font-weight:600}
+.hist{padding:10px 0;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
+.hist:first-child{border-top:0}
+.small{min-height:36px;padding:4px 10px;font-size:13px}
+.line{width:100%;justify-content:space-between;text-align:left;margin-top:6px;gap:10px}
+.line span:first-child{overflow-wrap:anywhere}
+.line span:last-child{white-space:nowrap}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media (max-width:639px){dialog{width:100vw;height:100dvh;border:0;border-radius:0}}
 @media (min-width:860px){
   #app .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(380px,.85fr);gap:14px;align-items:start}
   .left{position:sticky;top:12px}
@@ -100,7 +117,7 @@ td:not(:first-child),th:not(:first-child){text-align:right}
   <div class="tabs">
     <button data-tab="visits" aria-pressed="true">Customers</button>
     <button data-tab="add" aria-pressed="false">Add new</button>
-    <button data-tab="team" aria-pressed="false">Team &amp; tools</button>
+    <button data-tab="team" aria-pressed="false">Reports</button>
   </div>
 
   <section id="tab-visits">
@@ -121,6 +138,10 @@ td:not(:first-child),th:not(:first-child){text-align:right}
           <option value="near">Nearest first</option><option value="route">Route order</option><option value="new">Newest first</option><option value="name">Name A–Z</option>
         </select>
       </div>
+      <select id="kind" class="mt" aria-label="Show which customers" hidden>
+        <option value="">All customers</option><option value="owe">Owes money</option><option value="due">Follow-up due</option><option value="quiet">Not bought for 14 days</option>
+        <option value="Current">Current customers</option><option value="Old">Old customers</option><option value="Prospect">Prospects</option>
+      </select>
       <div id="list" class="mt"></div>
     </div>
   </section>
@@ -142,6 +163,15 @@ td:not(:first-child),th:not(:first-child){text-align:right}
   </section>
 
   <section id="tab-team" hidden>
+    <div class="card" id="nocrm"><h2>Sales reports</h2><p class="mute">Buying history and debts appear here once the program inside the Google Sheet has been updated.</p></div>
+    <div id="reports" hidden>
+      <div class="card"><div class="row between"><h2 style="margin:0">Sales</h2><input type="month" id="month" aria-label="Month" style="width:auto"></div><div class="stats mt" id="sums" style="margin-bottom:0"></div></div>
+      <div class="card"><h2>Who owes money</h2><div id="r-owe"></div></div>
+      <div class="card"><h2>Follow-ups due</h2><div id="r-due"></div></div>
+      <div class="card"><h2>Not bought for 14 days</h2><div id="r-quiet"></div></div>
+      <div class="card"><h2>Best customers this month</h2><div id="r-top"></div><button class="ghost mt" id="salescsv" style="width:100%">Download all sales</button></div>
+      <div class="card"><h2>New visit round</h2><p class="mute">Moves every customer back to “To visit”. The visit history is kept.</p><button class="ghost" id="round">Start a new round</button></div>
+    </div>
     <div class="card"><h2>Progress by person</h2><table><thead><tr><th>Pinned by</th><th>Visited</th><th>To visit</th></tr></thead><tbody id="team"></tbody></table>
       <button class="ghost mt" id="summary" style="width:100%">Share progress summary</button></div>
     <div class="card"><h2>Backup</h2><p class="mute">Saves the whole list as a file that opens in Excel or Google Sheets. It holds customer details, so keep it private.</p>
@@ -158,6 +188,43 @@ td:not(:first-child),th:not(:first-child){text-align:right}
 </div>
 </div>
 </main>
+<dialog id="cust" aria-labelledby="c-name">
+  <div class="dhead"><b id="c-name"></b><button class="ghost" id="c-close">Close</button></div>
+  <div class="dbody">
+    <div class="mute" id="c-sub" style="margin-bottom:10px"></div>
+    <div class="acts" style="margin:0 0 12px"><a class="btn ghost" id="c-call">Call</a><a class="btn ghost" id="c-nav" target="_blank" rel="noopener">Navigate</a></div>
+    <div class="stats" id="c-stats"></div>
+    <form class="card" id="saleform">
+      <h2>Record a sale</h2>
+      <div class="two"><div><label for="s-pick">Picked up · មកយក<br><span class="mute">packs at 1,800៛</span></label><input id="s-pick" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+      <div><label for="s-del">Delivered · ដឹកជូន<br><span class="mute">packs at 1,900៛</span></label><input id="s-del" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
+      <label for="s-amt">Total · ទឹកប្រាក់ (៛)</label><input id="s-amt" inputmode="numeric" autocomplete="off" placeholder="0">
+      <label>Paid?</label>
+      <div class="chips" id="s-how" style="margin-top:0"><button type="button" data-p="all" aria-pressed="true">Paid all</button><button type="button" data-p="none" aria-pressed="false">Owes all</button><button type="button" data-p="part" aria-pressed="false">Paid part</button></div>
+      <div id="s-partbox" hidden><label for="s-paid">Money received · បានលុយ (៛)</label><input id="s-paid" inputmode="numeric" autocomplete="off"></div>
+      <details class="mt"><summary>Date and note</summary><label for="s-date">Date</label><input type="date" id="s-date"><label for="s-note">Note</label><input id="s-note" maxlength="500"></details>
+      <button class="mt" id="s-save" style="width:100%">Save sale</button>
+    </form>
+    <form class="card" id="payform" hidden>
+      <h2>Receive money for a debt</h2><p class="owe" id="p-owes"></p>
+      <div class="row"><input id="p-amt" inputmode="numeric" aria-label="Money received in riel" style="flex:1;width:auto"><button>Save payment</button></div>
+    </form>
+    <form class="card" id="visitform">
+      <h2>Record a visit</h2>
+      <div class="row"><input id="v-note" placeholder="What happened? (optional)" aria-label="Visit note" maxlength="500" style="flex:1;width:auto"><button>Visited today</button></div>
+    </form>
+    <div class="card"><h2>History</h2><div id="c-hist"></div></div>
+    <form class="card" id="editform">
+      <h2>Customer details</h2>
+      <label for="e-name">Name</label><input id="e-name" maxlength="120">
+      <label for="e-phone">Phone</label><input id="e-phone" type="tel" maxlength="40">
+      <label for="e-status">Type</label><select id="e-status"><option value="">Not sure</option><option value="Current">Current customer</option><option value="Old">Old customer</option><option value="Prospect">Prospect</option></select>
+      <label for="e-follow">Next follow-up</label><input id="e-follow" type="date">
+      <label for="e-note">Notes</label><textarea id="e-note" maxlength="1500" style="font:inherit"></textarea>
+      <button class="mt" style="width:100%">Save details</button>
+    </form>
+  </div>
+</dialog>
 <div id="toast" role="status" hidden><span id="toastmsg"></span><button id="toastact" hidden></button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
@@ -173,6 +240,9 @@ function clock(t) { return new Date(t).toLocaleTimeString([], { hour: '2-digit',
 
 var pw = ls('pw'), pins = [], outbox = lsJson('outbox', []), me = null, lastDrawn = null, watchId = null, sel = null, fitted = false;
 var map = null, layer = null, meDot = null, meAcc = null, draftDot = null, draft = null, picking = false;
+// CRM data. What the sheet last said is kept in `server`; changes not sent yet wait in `ops` and are laid on top.
+var PRICE_PICKUP = 1800, PRICE_DELIVERY = 1900, QUIET_DAYS = 14;
+var server = { rows: [] }, crm = false, sales = [], visits = [], stats = {}, ops = lsJson('ops', []), openId = null, payHow = 'all';
 var filter = 'todo', busy = 0, session = 0, lastSync = 0, toastTimer = null;
 var ROUTE_STOPS = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 4 : 10; // Google Maps allows fewer stops on phones
 
@@ -195,7 +265,44 @@ function num(v) { return v === null || v === undefined || String(v).trim() === '
 function clean(r) {
   var lat = num(r.lat), lng = num(r.lng), v = r.visited;
   return { row: r.row, name: String(r.name === null || r.name === undefined ? '' : r.name).trim() || '(no name)', lat: lat, lng: lng, ok: okPlace(lat, lng),
-    visited: v === true || /^(true|visited|yes|1)$/i.test(String(v)), by: String(r.by || '').trim() };
+    visited: v === true || /^(true|visited|yes|1)$/i.test(String(v)), by: String(r.by || '').trim(),
+    id: r.id ? String(r.id) : '', phone: String(r.phone || ''), status: String(r.status || ''), note: String(r.note || ''), follow_up: String(r.follow_up || '') };
+}
+function uid() { return Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(10))).map(function (b) { return b.toString(36); }).join(''); }
+function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function daysAgo(d) { return Math.round((new Date(today() + 'T12:00') - new Date(d + 'T12:00')) / 864e5); }
+function ago(d) { var n = daysAgo(d); return n === 0 ? 'today' : n === 1 ? 'yesterday' : n > 1 ? n + ' days ago' : d; }
+function riel(n) { return Math.round(n).toLocaleString('en-US') + '៛'; }
+function int(v) { var n = Number(String(v).replace(/[,\s៛]/g, '').replace(/[០-៩]/g, function (c) { return c.charCodeAt(0) - 6112; }) || 0); return isFinite(n) && n >= 0 && n <= 1e10 && Math.floor(n) === n ? n : NaN; }
+function kindOf(p) { return p.status || (/prospect/i.test(p.name) ? 'Prospect' : /\bold\b/i.test(p.name) ? 'Old' : /customer/i.test(p.name) ? 'Current' : ''); }
+
+function rebuild() {
+  pins = server.rows.map(function (p) { return Object.assign({}, p); }); sales = (server.sales || []).slice(); visits = (server.visits || []).slice(); crm = !!server.crm;
+  ops.forEach(function (o) {
+    var p = pins.filter(function (x) { return x.id && x.id === o.id; })[0];
+    if (o.action === 'sale') { if (!sales.some(function (x) { return x.id === o.sale.id; })) sales.push(Object.assign({ wait: true }, o.sale)); }
+    else if (o.action === 'void') { sales = sales.filter(function (x) { return x.id !== o.id; }); visits = visits.filter(function (x) { return x.id !== o.id; }); }
+    else if (o.action === 'newround') pins.forEach(function (x) { x.visited = false; });
+    else if (!p) return;
+    else if (o.action === 'edit') Object.assign(p, o.fields);
+    else if (o.action === 'delete') pins = pins.filter(function (x) { return x !== p; });
+    else if (o.action === 'visited') {
+      p.visited = o.visited; visits = visits.filter(function (x) { return x.id !== o.visit_id; });
+      if (o.visited) visits.push({ id: o.visit_id, cid: o.id, date: o.date, note: o.note || '', by: o.by, wait: true });
+    }
+  });
+  stats = {};
+  sales.forEach(function (x) {
+    var t = stats[x.cid] || (stats[x.cid] = { packs: 0, spent: 0, owes: 0, last: '', n: 0 });
+    t.packs += x.pickup + x.delivery; t.spent += x.amount; t.owes += x.amount - x.paid;
+    if (x.amount || x.pickup || x.delivery) { t.n++; if (x.date > t.last) t.last = x.date; }
+  });
+}
+function statOf(p) { return stats[p.id] || { packs: 0, spent: 0, owes: 0, last: '', n: 0 }; }
+function doOp(o) { ops.push(o); ls('ops', JSON.stringify(ops)); rebuild(); render(); load(); }
+function isKind(p, k) {
+  if (!k) return true; var t = statOf(p);
+  return k === 'owe' ? t.owes > 0 : k === 'due' ? !!p.follow_up && p.follow_up <= today() : k === 'quiet' ? !!t.last && daysAgo(t.last) >= QUIET_DAYS : kindOf(p) === k;
 }
 function same(a, b) { return a.name === b.name && String(a.lat) === String(b.lat) && String(a.lng) === String(b.lng); }
 function active() { return outbox.concat(pins); }
@@ -205,11 +312,11 @@ function navUrl(p) { return 'https://www.google.com/maps/dir/?api=1&destination=
 function call(url, opt) {
   var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 30000);
   return fetch(url, Object.assign({ signal: c.signal }, opt)).then(function (r) { return r.json(); }).then(function (d) {
-    if (d && d.error) { var e = new Error(String(d.error)); e.said = String(d.error); throw e; }
+    if (d && d.error) { var e = new Error(String(d.error)); e.said = String(d.error); e.refused = !!d.refused; throw e; }
     return d || {};
   }).finally(function () { clearTimeout(t); });
 }
-function apiGet() { return call(API + '?key=' + encodeURIComponent(pw)).then(function (d) { return (d.rows || []).map(clean); }); }
+function apiGet() { return call(API + '?key=' + encodeURIComponent(pw)).then(function (d) { return { rows: (d.rows || []).map(clean), sales: d.sales || [], visits: d.visits || [], crm: !!d.crm }; }); }
 function apiPost(o) { o.key = pw; return call(API, { method: 'POST', body: JSON.stringify(o) }); }
 function why(e) { return e.said ? 'the sheet said “' + e.said + '”' : 'no connection to the sheet'; }
 
@@ -218,7 +325,7 @@ var queue = Promise.resolve();
 function enqueue(fn) { var s = session, p = queue.then(function () { if (s === session) return fn(); }); queue = p.catch(function () {}); return p; }
 
 function accept(rows) {
-  pins = rows; lastSync = Date.now(); ls('cache', JSON.stringify({ at: lastSync, rows: rows }));
+  server = rows; rebuild(); lastSync = Date.now(); ls('cache', JSON.stringify(Object.assign({ at: lastSync }, server)));
   setSync('Up to date · ' + clock(lastSync)); render();
   if (!fitted && active().some(function (p) { return p.ok; })) { fitted = true; fitAll(); }
 }
@@ -232,29 +339,39 @@ function load() {
     // A new customer the sheet refuses must not stop the list from refreshing.
     return send().catch(function (e) { if (e.said === 'auth') throw e; unsent = e; }).then(apiGet).then(function (rows) {
       if (s === session && !busy) accept(rows);
-      if (s === session && unsent) setSync('New customers not sent yet: ' + why(unsent) + '. Tap Refresh to retry.');
+      if (s === session && unsent) setSync((ops.length ? 'Some records are not sent yet: ' : 'New customers not sent yet: ') + why(unsent) + '. Tap Refresh to retry.');
     }).catch(function (e) { if (s === session) failed(e); });
   });
 }
 
 // New customers wait in an outbox on this device until the sheet confirms them.
 function keepOutbox() { ls('outbox', JSON.stringify(outbox)); }
-function send() {
+function send() { return sendNew().then(sendOps); }
+function sendOps() { // in order, one at a time; each carries its own id, so sending twice is harmless
+  var s = session, o = ops[0]; if (!o) return Promise.resolve();
+  var done = function () { if (s !== session) return; ops = ops.filter(function (x) { return x !== o; }); ls('ops', JSON.stringify(ops)); return sendOps(); };
+  return apiPost(Object.assign({}, o)).then(done, function (e) {
+    if (!e.refused) throw e; // keep it and try again later
+    toast('Not saved: ' + why(e) + '.'); return done();
+  });
+}
+function sendNew() {
   if (!outbox.length) return Promise.resolve();
   var s = session, retry = outbox.some(function (p) { return p.tried; });
   // After a dropped connection the sheet may already have them: look before sending again.
-  return (retry ? apiGet() : Promise.resolve([])).then(function (rows) {
+  return (retry ? apiGet() : Promise.resolve({ rows: [] })).then(function (got) {
+    var rows = got.rows;
     if (s !== session) return;
-    outbox = outbox.filter(function (p) { return !(p.tried && rows.some(function (r) { return same(r, p); })); });
+    outbox = outbox.filter(function (p) { return !(p.tried && rows.some(function (r) { return (p.id && r.id === p.id) || same(r, p); })); });
     var batch = outbox.slice(); batch.forEach(function (p) { p.tried = true; }); keepOutbox();
     if (!batch.length) return;
-    return apiPost({ action: 'add', pins: batch.map(function (p) { return { name: p.name, lat: p.lat, lng: p.lng, visited: p.visited, by: p.by }; }) }).then(function () {
+    return apiPost({ action: 'add', pins: batch.map(function (p) { return { id: p.id, name: p.name, lat: p.lat, lng: p.lng, visited: p.visited, by: p.by }; }) }).then(function () {
       outbox = outbox.filter(function (p) { return batch.indexOf(p) < 0; }); keepOutbox();
     });
   });
 }
 function addPins(list) {
-  list.forEach(function (p) { p.row = 'new-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7); p.ok = true; p.visited = !!p.visited; p.by = p.by || who(); });
+  list.forEach(function (p) { p.id = uid(); p.row = 'new-' + p.id; p.phone = p.status = p.note = p.follow_up = ''; p.ok = true; p.visited = !!p.visited; p.by = p.by || who(); });
   outbox = outbox.concat(list); keepOutbox(); render();
   return load().then(function () {
     var left = list.filter(function (p) { return outbox.indexOf(p) > -1; }).length;
@@ -267,8 +384,8 @@ function addPins(list) {
 function change(p, body, undo) {
   busy++; render();
   return enqueue(function () {
-    return apiGet().then(function (rows) {
-      var hit = rows.filter(function (r) { return r.row === p.row && same(r, p); })[0], all = rows.filter(function (r) { return same(r, p); });
+    return apiGet().then(function (got) {
+      var rows = got.rows, hit = rows.filter(function (r) { return r.row === p.row && same(r, p); })[0], all = rows.filter(function (r) { return same(r, p); });
       if (!hit && all.length === 1) hit = all[0];
       if (!hit) { var e = new Error('changed'); e.changed = true; throw e; }
       return apiPost(Object.assign({ row: hit.row }, body));
@@ -280,6 +397,13 @@ function change(p, body, undo) {
   }).then(function (ok) { busy = Math.max(0, busy - 1); render(); if (!busy && pw) load(); return ok; });
 }
 function setVisited(p, v, quiet) {
+  if (crm) {
+    var mine = visits.filter(function (x) { return x.cid === p.id && x.date === today(); }).pop();
+    var vid = v ? uid() : mine && mine.id;
+    doOp({ action: 'visited', id: p.id, visited: v, visit_id: vid, date: today(), by: who() });
+    if (!quiet) toast(p.name + (v ? ' marked visited' : ' moved back to To visit'), 'Undo', function () { doOp({ action: 'visited', id: p.id, visited: !v, visit_id: vid || uid(), date: today(), by: who() }); });
+    return;
+  }
   p.visited = v;
   change(p, { action: 'visited', visited: v }, function () { p.visited = !v; });
   if (!quiet) toast(p.name + (v ? ' marked visited' : ' moved back to To visit'), 'Undo', function () {
@@ -288,8 +412,9 @@ function setVisited(p, v, quiet) {
   });
 }
 function remove(p) {
-  if (!confirm('Delete ' + p.name + ' for the whole team? This cannot be undone.')) return;
+  if (!confirm('Delete ' + p.name + ' for the whole team?' + (crm && statOf(p).owes > 0 ? ' They still owe ' + riel(statOf(p).owes) + ', and it will no longer show in your reports.' : '') + (crm ? ' Their history stays in the Google Sheet.' : ' This cannot be undone.'))) return;
   if (outbox.indexOf(p) > -1) { outbox = outbox.filter(function (x) { return x !== p; }); keepOutbox(); render(); return; }
+  if (crm) { sel = null; doOp({ action: 'delete', id: p.id }); toast('Deleted ' + p.name); return; }
   var at = pins.indexOf(p); pins = pins.filter(function (x) { return x !== p; });
   change(p, { action: 'delete' }, function () { pins.splice(at, 0, p); }).then(function (ok) { if (ok) toast('Deleted ' + p.name); });
 }
@@ -331,7 +456,7 @@ function drawMe() {
 }
 function choose(p, fromMap) {
   sel = !fromMap && sel === p.row ? null : p.row;
-  if (fromMap) { showTab('visits'); $('search').value = ''; $('person').value = ''; if (filter !== 'all' && (filter === 'done') !== p.visited) filter = 'all'; }
+  if (fromMap) { showTab('visits'); $('search').value = ''; $('person').value = ''; $('kind').value = ''; if (filter !== 'all' && (filter === 'done') !== p.visited) filter = 'all'; }
   render();
   if (sel === null) return;
   if (fromMap) { var el = document.querySelector('.item.hl'); if (el) el.scrollIntoView({ block: 'nearest' }); }
@@ -350,7 +475,7 @@ function routeOrder(list) { // always go to the closest remaining stop
 function shown(f) {
   var q = $('search').value.trim().toLowerCase(), who_ = $('person').value;
   return active().filter(function (p) {
-    return (!q || p.name.toLowerCase().indexOf(q) > -1) && (!who_ || (p.by || 'Not recorded') === who_) && (f === 'all' || p.visited === (f === 'done'));
+    return (!q || p.name.toLowerCase().indexOf(q) > -1) && (!who_ || (p.by || 'Not recorded') === who_) && (!crm || isKind(p, $('kind').value)) && (f === 'all' || p.visited === (f === 'done'));
   });
 }
 function people() {
@@ -361,10 +486,12 @@ function people() {
 function itemHtml(p) {
   var open = p.row === sel, wait = outbox.indexOf(p) > -1, id = esc(p.row);
   var bits = [me && p.ok ? fmt(dist(me, p)) + ' away' : '', p.visited ? '✓ Visited' : 'To visit', p.by ? 'by ' + esc(p.by) : ''].filter(Boolean).join(' · ');
-  return '<div class="item' + (open ? ' hl' : '') + '"><button class="info" data-a="open" data-r="' + id + '" aria-expanded="' + open + '"><div class="n">' + esc(p.name) + '</div><div class="mute">' + bits + '</div>' +
+  var t = statOf(p), money = crm ? [t.owes > 0 ? '<span class="owe">Owes ' + riel(t.owes) + '</span>' : '', t.last ? 'Bought ' + ago(t.last) : '', p.follow_up && p.follow_up <= today() ? '<span class="warn">Follow-up due</span>' : ''].filter(Boolean).join(' · ') : '';
+  return '<div class="item' + (open ? ' hl' : '') + '"><button class="info" data-a="open" data-r="' + id + '" aria-expanded="' + open + '"><div class="n">' + esc(p.name) + '</div><div class="mute">' + bits + '</div>' + (money ? '<div class="mute">' + money + '</div>' : '') +
     (wait ? '<div class="mute warn">Not sent yet, kept on this device</div>' : '') + (p.ok ? '' : '<div class="mute warn">No valid map position in the sheet</div>') + '</button><div class="acts">' +
     (p.ok ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + navUrl(p) + '">Navigate</a>' : '') +
     (wait ? '' : '<button class="ghost" data-a="visit" data-r="' + id + '">' + (p.visited ? 'Not visited' : 'Mark visited') + '</button>') + '</div>' +
+    (crm && p.id ? '<div class="acts"><button data-a="crm" data-r="' + id + '">Sale and history</button></div>' : '') +
     (open ? '<div class="acts">' + (p.ok ? '<button class="ghost" data-a="share" data-r="' + id + '">Share place</button>' : '') + '<button class="danger" data-a="del" data-r="' + id + '">Delete</button></div>' : '') + '</div>';
 }
 var lastHtml = '';
@@ -386,7 +513,7 @@ function render() {
   else if (me) list.sort(function (a, b) { var x = far(a), y = far(b); return x === y ? 0 : x - y; });
 
   var html = list.map(itemHtml).join('') || '<p class="mute">' + (!all.length ? (lastSync ? 'No customers yet. Tap “Add new” to pin the first one.' : 'Loading customers…') :
-    filter === 'todo' && !$('search').value && !$('person').value ? 'Everyone has been visited. Well done!' : 'No customers match. Try “All” or clear the search.') + '</p>';
+    filter === 'todo' && !$('search').value && !$('person').value && !$('kind').value ? 'Everyone has been visited. Well done!' : 'No customers match. Try “All” or clear the search.') + '</p>';
   if (html !== lastHtml) { // leave the list alone when nothing changed, so taps are not lost
     var f = document.activeElement, k = f && f.getAttribute('data-a'), r = f && f.getAttribute('data-r');
     $('list').innerHTML = lastHtml = html;
@@ -402,16 +529,103 @@ function render() {
     $('route').onclick = function () { window.open(navUrl(last) + '&waypoints=' + encodeURIComponent(part.slice(0, -1).map(function (p) { return p.lat + ',' + p.lng; }).join('|')), '_blank', 'noopener'); };
   }
   drawMap(order); drawMe();
+  $('kind').hidden = !crm; $('reports').hidden = !crm; $('nocrm').hidden = crm; if (crm) { report(); if (openId) showCust(); }
 }
 $('list').onclick = function (e) {
   var b = e.target.closest('[data-a]'); if (!b) return;
   var p = active().filter(function (x) { return String(x.row) === b.getAttribute('data-r'); })[0], a = b.getAttribute('data-a'); if (!p) return;
-  if (a === 'open') choose(p); else if (a === 'visit') setVisited(p, !p.visited); else if (a === 'del') remove(p);
+  if (a === 'open') choose(p); else if (a === 'crm') openCust(p.id); else if (a === 'visit') setVisited(p, !p.visited); else if (a === 'del') remove(p);
   else share(p.name + '\nhttps://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng);
 };
 document.querySelector('.chips').onclick = function (e) { var f = e.target.getAttribute('data-f'); if (f) { filter = f; render(); } };
-$('search').oninput = $('person').onchange = $('sort').onchange = render;
+$('search').oninput = $('kind').onchange = $('person').onchange = $('sort').onchange = render;
 $('sort').addEventListener('change', function () { if (!me && /near|route/.test($('sort').value)) toast('Turn on “Use my location” to order from where you are.'); });
+
+// ---- Customer page: sales, debts, visits ----
+function custNow() { return active().filter(function (p) { return p.id === openId; })[0]; }
+function openCust(id) {
+  openId = id; var p = custNow(); if (!p) return;
+  $('saleform').reset(); $('payform').reset(); $('visitform').reset(); $('s-date').value = $('s-date').max = today(); $('s-amt').dataset.own = ''; paid('all');
+  $('e-name').value = p.name; $('e-phone').value = p.phone; $('e-status').value = kindOf(p); $('e-follow').value = p.follow_up; $('e-note').value = p.note;
+  showCust(); if (!$('cust').open) $('cust').showModal(); $('cust').scrollTop = 0; $('p-amt').value = Math.max(0, statOf(p).owes) || '';
+}
+function showCust() {
+  var p = custNow(); if (!p) { $('cust').close(); return; }
+  var t = statOf(p), wait = outbox.indexOf(p) > -1;
+  $('c-name').textContent = p.name;
+  $('c-sub').textContent = [kindOf(p), p.phone, p.follow_up ? 'Follow up ' + p.follow_up : '', p.note].filter(Boolean).join(' · ');
+  $('c-call').hidden = !p.phone; $('c-call').href = 'tel:' + p.phone.replace(/[^+\d]/g, ''); $('c-nav').hidden = !p.ok; $('c-nav').href = navUrl(p);
+  $('c-stats').innerHTML = [['Owes · ជំពាក់', t.owes > 0 ? '<span class="owe">' + riel(t.owes) + '</span>' : t.owes < 0 ? 'Paid ahead ' + riel(-t.owes) : 'Nothing'], ['Last bought', t.last ? ago(t.last) : 'Never'], ['Total bought', riel(t.spent)], ['Packs bought', t.packs.toLocaleString('en-US')]]
+    .map(function (x) { return '<div class="stat"><span class="mute">' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
+  $('payform').hidden = !(t.owes > 0); $('p-owes').textContent = 'Owes ' + riel(t.owes); $('editform').hidden = $('visitform').hidden = wait;
+  var h = sales.filter(function (x) { return x.cid === p.id; }).map(function (x) {
+    var packs = [x.pickup ? x.pickup + ' packs picked up' : '', x.delivery ? x.delivery + ' packs delivered' : ''].filter(Boolean).join(', '), due = x.amount - x.paid;
+    var line = x.amount || packs ? (packs || 'Sale') + ' · ' + riel(x.amount) + (due > 0 ? ' · <span class="owe">' + (x.paid ? 'paid ' + riel(x.paid) + ', ' : '') + riel(due) + ' on credit' + '</span>' : ' · paid') : 'Paid ' + riel(x.paid) + ' of debt';
+    return { d: x.date, id: x.id, k: 'sale', h: line, x: x };
+  }).concat(visits.filter(function (x) { return x.cid === p.id; }).map(function (x) { return { d: x.date, id: x.id, k: 'visit', h: 'Visited', x: x }; }));
+  h = h.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.i - a.i; });
+  $('c-hist').innerHTML = h.map(function (e) {
+    return '<div class="hist"><div><div>' + e.h + '</div><div class="mute">' + esc(e.d) + (e.x.by ? ' · by ' + esc(e.x.by) : '') + (e.x.note ? ' · ' + esc(e.x.note) : '') + (e.x.wait ? ' · <span class="warn">not sent yet</span>' : '') + '</div></div><button class="danger small" data-void="' + esc(e.id) + '" data-k="' + e.k + '">Remove</button></div>';
+  }).join('') || '<p class="mute">Nothing recorded yet.</p>';
+}
+$('c-close').onclick = function () { $('cust').close(); };
+$('cust').addEventListener('close', function () { openId = null; });
+$('c-hist').onclick = function (e) {
+  var id = e.target.getAttribute('data-void'); if (!id || !confirm('Remove this record? Use this only to fix a mistake.')) return;
+  doOp({ action: 'void', kind: e.target.getAttribute('data-k'), id: id });
+};
+function paid(h) { payHow = h; Array.from($('s-how').children).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-p') === h); }); $('s-partbox').hidden = h !== 'part'; saleLabel(); }
+function saleLabel() {
+  var a = int($('s-amt').value), got = payHow === 'all' ? a : payHow === 'none' ? 0 : int($('s-paid').value);
+  $('s-save').textContent = a > 0 ? 'Save sale · ' + riel(a) + (got < a ? ' · owes ' + riel(a - got) : ' · paid') : 'Save sale';
+  return got;
+}
+$('s-how').onclick = function (e) { var h = e.target.getAttribute('data-p'); if (h) { paid(h); if (h === 'part') $('s-paid').focus(); } };
+$('s-pick').oninput = $('s-del').oninput = function () { if (!$('s-amt').dataset.own) { var n = int($('s-pick').value) * PRICE_PICKUP + int($('s-del').value) * PRICE_DELIVERY; $('s-amt').value = n ? n : ''; } saleLabel(); };
+$('s-amt').oninput = function () { $('s-amt').dataset.own = $('s-amt').value ? '1' : ''; saleLabel(); };
+$('s-paid').oninput = saleLabel;
+$('saleform').onsubmit = function (e) {
+  e.preventDefault(); var p = custNow(), pick = int($('s-pick').value), del = int($('s-del').value), amt = int($('s-amt').value), got = saleLabel(); if (!p) return;
+  if ([pick, del, amt, got].some(isNaN)) { toast('Please use whole numbers only.'); return; }
+  if (!pick && !del) { toast('Please enter how many packs.'); $('s-pick').focus(); return; }
+  if (!amt && !confirm('The total is 0៛. Save these packs as free?')) return;
+  if (got > amt) { toast('Money received is more than the total.'); return; }
+  doOp({ action: 'sale', sale: { id: uid(), cid: p.id, date: $('s-date').value || today(), pickup: pick, delivery: del, amount: amt, paid: got, note: $('s-note').value.trim(), by: who() } });
+  openCust(p.id); toast('Sale recorded: ' + riel(amt));
+};
+$('payform').onsubmit = function (e) {
+  e.preventDefault(); var p = custNow(), n = int($('p-amt').value); if (!p) return; if (!(n > 0)) { toast('Please enter the money received.'); return; }
+  if (n > statOf(p).owes && !confirm('That is more than they owe. Save it as money paid ahead?')) return;
+  doOp({ action: 'sale', sale: { id: uid(), cid: p.id, date: today(), pickup: 0, delivery: 0, amount: 0, paid: n, note: '', by: who() } }); openCust(p.id); toast('Payment recorded: ' + riel(n));
+};
+$('visitform').onsubmit = function (e) {
+  e.preventDefault(); var p = custNow(); if (!p) return;
+  doOp({ action: 'visited', id: p.id, visited: true, visit_id: uid(), date: today(), note: $('v-note').value.trim(), by: who() }); $('v-note').value = ''; toast('Visit recorded');
+};
+$('editform').onsubmit = function (e) {
+  e.preventDefault(); var p = custNow(); if (!p) return; var n = $('e-name').value.trim(); if (!n) { toast('The name cannot be empty.'); return; }
+  doOp({ action: 'edit', id: p.id, fields: { name: n, phone: $('e-phone').value.trim(), status: $('e-status').value, follow_up: $('e-follow').value, note: $('e-note').value.trim() } }); toast('Details saved');
+};
+
+// ---- Reports ----
+function lines(box, list, right, none) {
+  $(box).innerHTML = list.slice(0, 10).map(function (p) { return '<button class="ghost line" data-c="' + esc(p.id) + '"><span>' + esc(p.name) + '</span><span>' + right(p) + '</span></button>'; }).join('') + (list.length > 10 ? '<p class="mute mt">and ' + (list.length - 10) + ' more. Use the list filter to see them all.</p>' : '') || '<p class="mute">' + none + '</p>';
+}
+function report() {
+  if (!$('month').value) $('month').value = today().slice(0, 7);
+  var m = $('month').value, in_ = sales.filter(function (x) { return x.date.slice(0, 7) === m; }), sum = function (l, f) { return l.reduce(function (a, x) { return a + f(x); }, 0); }, all = active();
+  var month = {}; in_.forEach(function (x) { month[x.cid] = (month[x.cid] || 0) + x.amount; });
+  $('sums').innerHTML = [['Packs sold', sum(in_, function (x) { return x.pickup + x.delivery; }).toLocaleString('en-US')], ['Sales', riel(sum(in_, function (x) { return x.amount; }))], ['Money received', riel(sum(in_, function (x) { return x.paid; }))], ['Owed now, all months', riel(sum(all, function (p) { return Math.max(0, statOf(p).owes); }))]]
+    .map(function (x) { return '<div class="stat"><span class="mute">' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
+  var by = function (f) { return function (a, b) { return f(b) - f(a); }; };
+  lines('r-owe', all.filter(function (p) { return isKind(p, 'owe'); }).sort(by(function (p) { return statOf(p).owes; })), function (p) { return riel(statOf(p).owes); }, 'Nobody owes money.');
+  lines('r-due', all.filter(function (p) { return isKind(p, 'due'); }).sort(function (a, b) { return a.follow_up < b.follow_up ? -1 : 1; }), function (p) { return esc(p.follow_up); }, 'No follow-ups due. Set a date on a customer’s page.');
+  lines('r-quiet', all.filter(function (p) { return isKind(p, 'quiet'); }).sort(by(function (p) { return daysAgo(statOf(p).last); })), function (p) { return ago(statOf(p).last); }, 'Every buyer has bought recently.');
+  lines('r-top', all.filter(function (p) { return month[p.id] > 0; }).sort(by(function (p) { return month[p.id]; })), function (p) { return riel(month[p.id]); }, 'No sales in this month yet.');
+}
+$('month').onchange = report;
+$('reports').onclick = function (e) { var b = e.target.closest('[data-c]'); if (b) openCust(b.getAttribute('data-c')); };
+$('round').onclick = function () { if (confirm('Move every customer back to “To visit” for the whole team?')) { doOp({ action: 'newround' }); toast('New round started'); } };
 
 // ---- Tabs ----
 function showTab(t) {
@@ -500,12 +714,20 @@ function share(t) {
   if (navigator.share) navigator.share({ text: t }).catch(function (e) { if (e.name !== 'AbortError') copyText(t, 'Copied. Paste it into any chat.'); });
   else copyText(t, 'Copied. Paste it into any chat.');
 }
-$('copy').onclick = function () { copyText(csv(), 'List copied'); };
-$('download').onclick = function () {
-  var a = document.createElement('a'), d = new Date(); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv()], { type: 'text/csv' }));
-  a.download = 'customers-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.csv';
+function saveFile(name, t) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + t], { type: 'text/csv' })); a.download = name + '-' + today() + '.csv';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-};
+}
+function salesCsv() {
+  var names = {}; active().forEach(function (p) { names[p.id] = p; });
+  var q = function (s) { s = String(s); return '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"'; };
+  return 'date,customer,phone,packs_picked_up,packs_delivered,total_riel,received_riel,note,recorded_by\n' + sales.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function (x) {
+    var p = names[x.cid] || { name: '(deleted customer)', phone: '' }; return [x.date, q(p.name), q(p.phone), x.pickup, x.delivery, x.amount, x.paid, q(x.note), q(x.by)].join(',');
+  }).join('\n');
+}
+$('salescsv').onclick = function () { saveFile('sales', salesCsv()); };
+$('copy').onclick = function () { copyText(csv(), 'List copied'); };
+$('download').onclick = function () { saveFile('customers', csv()); };
 $('summary').onclick = function () {
   var all = active(), done = all.filter(function (p) { return p.visited; }).length;
   share('Customer visits, ' + new Date().toLocaleDateString() + '\n' + done + ' of ' + all.length + ' visited, ' + (all.length - done) + ' to visit' + people().map(function (x) { return '\n' + x[0] + ': ' + x[1].done + ' visited, ' + x[1].todo + ' to visit'; }).join(''));
@@ -540,17 +762,17 @@ function showApp() {
   $('login').hidden = true; $('app').hidden = false; $('refresh').hidden = false; initMap(); if (map) map.invalidateSize(); render();
 }
 function signOut(msg) {
-  session++; pw = ''; ls('pw', null); ls('cache', null); pins = []; busy = 0; lastSync = 0; fitted = false; sel = null; $('stop').click();
+  session++; pw = ''; ls('pw', null); ls('cache', null); server = { rows: [] }; rebuild(); openId = null; if ($('cust').open) $('cust').close(); busy = 0; lastSync = 0; fitted = false; sel = null; $('stop').click();
   $('app').hidden = true; $('refresh').hidden = true; $('login').hidden = false; $('toast').hidden = true; $('loginmsg').textContent = msg || ''; setSync(''); $('pw').value = '';
 }
 $('signout').onclick = function () {
-  if (outbox.length && !confirm(outbox.length + ' new customer(s) have not been sent to the sheet yet. Sign out and lose them?')) return;
-  outbox = []; ls('outbox', null); signOut();
+  if (outbox.length + ops.length && !confirm(outbox.length + ops.length + ' new record(s) have not been sent to the sheet yet. Sign out and lose them?')) return;
+  outbox = []; ls('outbox', null); ops = []; ls('ops', null); signOut();
 };
 $('login').onsubmit = function (e) {
   e.preventDefault(); var v = $('pw').value; if (!v) return;
   pw = v; $('go').disabled = true; $('go').textContent = 'Checking…'; $('loginmsg').textContent = '';
-  apiGet().then(function (rows) { ls('pw', v); $('pw').value = ''; showApp(); accept(rows); if (outbox.length) load(); }, function (e) {
+  apiGet().then(function (rows) { ls('pw', v); $('pw').value = ''; showApp(); accept(rows); if (outbox.length + ops.length) load(); }, function (e) {
     pw = ''; $('loginmsg').textContent = e.said === 'auth' ? 'Wrong password. Try again.' : 'Could not sign in: ' + why(e) + '. Try again.';
   }).then(function () { $('go').disabled = false; $('go').textContent = 'Open'; });
 };
@@ -560,7 +782,7 @@ $('by').value = ls('by');
 $('by').onchange = function () { ls('by', $('by').value.trim()); };
 if (pw) {
   var saved = lsJson('cache', null);
-  if (saved && saved.rows) { pins = saved.rows.map(clean); lastSync = saved.at; }
+  if (saved && saved.rows) { server = Object.assign({}, saved, { rows: saved.rows.map(clean) }); rebuild(); lastSync = saved.at; }
   showApp(); if (pins.length) { fitted = true; fitAll(); }
   load();
 } else $('login').hidden = false;
