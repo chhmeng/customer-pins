@@ -3,254 +3,569 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <title>Customer Pins</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <style>
-:root{--bg:#f6f6f3;--card:#fff;--ink:#1c1c1a;--mute:#6b6b66;--line:#e2e2dc;--acc:#0f766e;
-padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#121211;--card:#1b1b19;--ink:#ecece8;--mute:#9a9a93;--line:#2c2c29;--acc:#2dd4bf;color-scheme:dark}}
+:root{--bg:#f6f6f3;--card:#fff;--ink:#1c1c1a;--mute:#5f5f5a;--line:#dcdcd5;--acc:#0f766e;--on-acc:#fff;--todo:#c2261f;--done:#15803d;--wait:#b45309;--me:#2563eb}
+@media (prefers-color-scheme:dark){:root{--bg:#121211;--card:#1b1b19;--ink:#ecece8;--mute:#a5a59e;--line:#34342f;--acc:#2dd4bf;--on-acc:#04201d;--todo:#f87171;--done:#4ade80;--wait:#fbbf24;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-main{max-width:640px;margin:0 auto;padding:14px}
-h1{font-size:20px;margin:4px 0 12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Khmer",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(90px + env(safe-area-inset-bottom,0px))}
+h1{font-size:20px;margin:0}
+h2{font-size:16px;margin:0 0 8px}
+p{margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input,textarea{flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
-textarea{width:100%;min-height:90px;margin-top:8px;font:16px monospace}
-button{padding:10px 14px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-size:15px;font-weight:600}
-@media (prefers-color-scheme:dark){button:not(.ghost){color:#04201d}}
-button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button.sm{padding:6px 10px;font-size:13px}
-.mute{color:var(--mute);font-size:13px}
-#map{height:340px;border-radius:10px;border:1px solid var(--line);z-index:0}
-.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.between{justify-content:space-between}
+.mt{margin-top:10px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input,textarea,select{width:100%;min-width:0;min-height:44px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:110px;font:16px ui-monospace,Menlo,monospace}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--acc);background:var(--acc);color:var(--on-acc);font:inherit;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;cursor:pointer}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.danger{background:transparent;color:var(--todo);border-color:var(--line)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px}
+.warn{color:var(--wait)}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+#login{max-width:420px;margin:12vh auto 0}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--done)}
+#map{height:36vh;min-height:230px;border-radius:10px;border:1px solid var(--line);z-index:0}
+#map.pick{cursor:crosshair;outline:3px solid var(--wait)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+.pin{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #fff;color:#fff;font:700 12px/1 sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.tabs button,.chips button{background:var(--card);color:var(--ink);border-color:var(--line)}
+.tabs button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chips button{flex:1;padding:8px;white-space:nowrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#next{border-color:var(--acc)}
+.item{padding:12px 8px;border-top:1px solid var(--line)}
 .item:first-child{border-top:0}
-.item.hl{background:color-mix(in srgb,var(--acc) 12%,transparent)}
-.item .info{flex:1;min-width:0;cursor:pointer}
-.item a{color:var(--acc);text-decoration:none;font-weight:600;font-size:13px}
-.n{font-weight:600;overflow:hidden;text-overflow:ellipsis}
-.done .n{color:var(--mute);text-decoration:line-through}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.item.hl{background:color-mix(in srgb,var(--acc) 11%,transparent);border-radius:10px}
+.info{display:block;width:100%;min-height:0;padding:0;border:0;background:none;color:inherit;text-align:left;font-weight:400}
+.n{font-weight:600;overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.acts>*{flex:1;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 4px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+th{border:0;color:var(--mute);font-size:13px}
+td:not(:first-child),th:not(:first-child){text-align:right}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);background:#262622;color:#fff;border:1px solid #55554d;border-radius:12px;padding:8px 14px;display:flex;gap:12px;align-items:center;z-index:2000;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#toast button{background:none;border:0;color:#5eead4;padding:6px}
+@media (min-width:860px){
+  #app .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(380px,.85fr);gap:14px;align-items:start}
+  .left{position:sticky;top:12px}
+  #map{height:calc(100vh - 250px);min-height:360px}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>Customer Pins</h1>
+<header>
+  <div><h1>Customer Pins</h1><div class="mute" id="sync" role="status"></div></div>
+  <button class="ghost" id="refresh" hidden>Refresh</button>
+</header>
 
-<div class="card" id="login" style="display:none">
-  <div class="mute" id="loginmsg" style="margin-bottom:8px">Enter the team password.</div>
-  <div class="row"><input id="pw" type="password" placeholder="Team password"><button id="go">Open</button></div>
+<form class="card" id="login" hidden>
+  <h2>Sign in</h2>
+  <label for="pw">Team password</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <p class="mt warn" id="loginmsg" role="alert"></p>
+  <button id="go" style="width:100%">Open</button>
+</form>
+
+<div id="app" hidden>
+<div class="cols">
+<div class="left">
+  <div class="card">
+    <div class="row between"><b id="count">Loading…</b><span class="mute" id="pct"></span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="row mt"><button id="live">Use my location</button><button class="ghost" id="stop" hidden>Stop location</button><button class="ghost" id="fit">Show all on map</button></div>
+    <div class="mute mt" id="status" role="status">Turn on location to see who is nearest.</div>
+  </div>
+  <div class="card" id="mapcard">
+    <div id="pickbar" class="row between" style="margin-bottom:8px" hidden><b class="warn">Tap the map where the customer is</b><button class="ghost" id="pickcancel">Cancel</button></div>
+    <div id="map"></div>
+    <div class="mute mt"><span class="dot" style="background:#2563eb"></span>You &nbsp; <span class="dot" style="background:#c2261f"></span>To visit &nbsp; <span class="dot" style="background:#15803d"></span>Visited ✓ &nbsp; <span class="dot" style="background:#b45309"></span>Not sent yet</div>
+  </div>
 </div>
 
-<div id="app" style="display:none">
-<div class="card">
-  <div class="row"><button id="live">Start live location</button><button class="ghost" id="stop" style="display:none">Stop</button><button class="ghost sm" id="fit">Fit all</button></div>
-  <div class="mute" id="status" style="margin-top:8px">Location is off.</div>
-  <div class="mute" id="sync" style="margin-top:6px">Syncing…</div>
-  <div class="row" style="margin-top:8px"><input id="by" placeholder="Your name (shown as pinned by)"><button class="ghost sm" id="refresh">Refresh</button></div>
-</div>
+<div class="right">
+  <div class="tabs">
+    <button data-tab="visits" aria-pressed="true">Customers</button>
+    <button data-tab="add" aria-pressed="false">Add new</button>
+    <button data-tab="team" aria-pressed="false">Team &amp; tools</button>
+  </div>
 
-<div class="card">
-  <div class="row"><input id="name" placeholder="Customer name"><button id="pin">Pin here</button></div>
-  <div class="row" style="margin-top:8px"><input id="ll" placeholder="Or paste lat, lng"><button class="ghost" id="addll">Add</button></div>
-</div>
+  <section id="tab-visits">
+    <div class="card" id="next" hidden>
+      <div class="mute">Next nearest stop</div>
+      <div class="n" id="nextname" style="font-size:19px"></div>
+      <div class="acts"><a class="btn" id="nextgo" target="_blank" rel="noopener">Navigate</a><button class="ghost" id="nextdone">Mark visited</button></div>
+      <button class="ghost mt" id="route" style="width:100%"></button>
+    </div>
+    <div class="card">
+      <input id="search" type="search" placeholder="Search customers" aria-label="Search customers">
+      <div class="chips">
+        <button data-f="todo" aria-pressed="true"></button><button data-f="done" aria-pressed="false"></button><button data-f="all" aria-pressed="false"></button>
+      </div>
+      <div class="two mt">
+        <select id="person" aria-label="Pinned by"></select>
+        <select id="sort" aria-label="Order">
+          <option value="near">Nearest first</option><option value="route">Route order</option><option value="new">Newest first</option><option value="name">Name A–Z</option>
+        </select>
+      </div>
+      <div id="list" class="mt"></div>
+    </div>
+  </section>
 
-<div class="card">
-  <div id="map"></div>
-  <div class="mute" style="margin-top:8px"><span class="dot" style="background:#2563eb"></span>You &nbsp; <span class="dot" style="background:#dc2626"></span>To visit &nbsp; <span class="dot" style="background:#16a34a"></span>Visited</div>
-</div>
+  <section id="tab-add" hidden>
+    <form class="card" id="addform">
+      <h2>Add a customer</h2>
+      <label for="name">Customer name</label>
+      <input id="name" autocomplete="off" maxlength="120">
+      <label>Where are they?</label>
+      <div class="row"><button type="button" class="ghost" id="here">I am there now</button><button type="button" class="ghost" id="pick">Choose on map</button></div>
+      <label for="ll">Or paste a Google Maps link or coordinates</label>
+      <input id="ll" autocomplete="off" placeholder="11.55, 104.92">
+      <p class="mt" id="place" role="status">No place chosen yet.</p>
+      <label for="by">Your name</label>
+      <input id="by" autocomplete="name" placeholder="Shown as “pinned by”">
+      <button class="mt" id="save" style="width:100%">Save customer</button>
+    </form>
+  </section>
 
-<div class="card">
-  <div class="row" style="justify-content:space-between"><b id="count">0 customers</b><button class="ghost sm" id="copy">Copy CSV</button></div>
-  <input id="search" placeholder="Search customers" style="width:100%;margin-top:8px;flex:none">
-  <div id="list" style="margin-top:6px"></div>
-  <details style="margin-top:10px"><summary class="mute">Import list</summary>
-    <textarea id="imp" placeholder="One per line: name, lat, lng (optional 4th: visited)"></textarea>
-    <div class="row" style="margin-top:6px"><button class="sm" id="doimp">Import</button><span class="mute" id="impmsg"></span></div>
-  </details>
+  <section id="tab-team" hidden>
+    <div class="card"><h2>Progress by person</h2><table><thead><tr><th>Pinned by</th><th>Visited</th><th>To visit</th></tr></thead><tbody id="team"></tbody></table>
+      <button class="ghost mt" id="summary" style="width:100%">Share progress summary</button></div>
+    <div class="card"><h2>Backup</h2><p class="mute">Saves the whole list as a file that opens in Excel or Google Sheets. It holds customer details, so keep it private.</p>
+      <div class="row"><button class="ghost" id="download">Download list</button><button class="ghost" id="copy">Copy list</button></div></div>
+    <div class="card"><h2>Import customers</h2>
+      <p class="mute">One customer per line: name, latitude, longitude. You can add “visited” at the end. Customers already on the list are skipped.</p>
+      <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" aria-label="Choose a list file">
+      <textarea id="imp" class="mt" aria-label="Customers to import" placeholder="Sample Shop, 11.55, 104.92"></textarea>
+      <p class="mute mt" id="impmsg" role="status"></p>
+      <button id="doimp" disabled>Import</button></div>
+    <div class="card"><h2>This device</h2><p class="mute">Signing out removes the password and the saved customer list from this device.</p><button class="danger" id="signout">Sign out</button></div>
+  </section>
+</div>
 </div>
 </div>
 </main>
+<div id="toast" role="status" hidden><span id="toastmsg"></span><button id="toastact" hidden></button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script>
 // === PASTE YOUR APPS SCRIPT WEB APP URL BETWEEN THE QUOTES ===
 var API = 'https://script.google.com/macros/s/AKfycbzS9t1aMEndl6xOKxfwjQZllnVRjuejb4vbCnbhPqVGntPTNaF28l5V8ZcnebA7IjF_0A/exec';
 
 var $ = function (i) { return document.getElementById(i); };
-function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) {} return ''; }
-function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return ''; }
+function lsJson(k, d) { try { return JSON.parse(ls(k)) || d; } catch (e) { return d; } }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function clock(t) { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 
-var pw = ls('pw'), pins = [], me = null, watchId = null, sel = null, fitted = false, map = null, layer = null, meDot = null, meAcc = null;
+var pw = ls('pw'), pins = [], outbox = lsJson('outbox', []), me = null, lastDrawn = null, watchId = null, sel = null, fitted = false;
+var map = null, layer = null, meDot = null, meAcc = null, draftDot = null, draft = null, picking = false;
+var filter = 'todo', busy = 0, session = 0, lastSync = 0, toastTimer = null;
+var ROUTE_STOPS = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 4 : 10; // Google Maps allows fewer stops on phones
 
+// ---- Small helpers ----
 function dist(a, b) {
   var R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lng - a.lng) * r;
   var x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) * Math.sin(dn / 2);
-  return 2 * R * Math.asin(Math.sqrt(x));
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
 }
 function fmt(m) { return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km'; }
 function setSync(t) { $('sync').textContent = t; }
-
-// ---- API ----
-function apiGet() { return fetch(API + '?key=' + encodeURIComponent(pw)).then(function (r) { return r.json(); }); }
-function apiPost(o) { o.key = pw; return fetch(API, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); }); }
-
-function showLogin(msg) {
-  $('login').style.display = ''; $('app').style.display = 'none';
-  if (msg) $('loginmsg').textContent = msg;
+function toast(msg, act, fn) {
+  clearTimeout(toastTimer); $('toastmsg').textContent = msg; $('toast').hidden = false;
+  $('toastact').hidden = !act; $('toastact').textContent = act || ''; $('toastact').onclick = function () { $('toast').hidden = true; if (fn) fn(); };
+  toastTimer = setTimeout(function () { $('toast').hidden = true; }, 6500);
 }
-function showApp() {
-  $('login').style.display = 'none'; $('app').style.display = '';
-  initMap(); setTimeout(function () { if (map) map.invalidateSize(); }, 50);
+function okPlace(lat, lng) { return isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180; }
+function num(v) { return v === null || v === undefined || String(v).trim() === '' ? NaN : Number(v); }
+// Sheet cells can hold text, numbers or blanks, so tidy every row before using it.
+function clean(r) {
+  var lat = num(r.lat), lng = num(r.lng), v = r.visited;
+  return { row: r.row, name: String(r.name === null || r.name === undefined ? '' : r.name).trim() || '(no name)', lat: lat, lng: lng, ok: okPlace(lat, lng),
+    visited: v === true || /^(true|visited|yes|1)$/i.test(String(v)), by: String(r.by || '').trim() };
 }
+function same(a, b) { return a.name === b.name && String(a.lat) === String(b.lat) && String(a.lng) === String(b.lng); }
+function active() { return outbox.concat(pins); }
+function navUrl(p) { return 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng; }
 
+// ---- Talking to the sheet ----
+function call(url, opt) {
+  var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 30000);
+  return fetch(url, Object.assign({ signal: c.signal }, opt)).then(function (r) { return r.json(); }).then(function (d) {
+    if (d && d.error) { var e = new Error(String(d.error)); e.said = String(d.error); throw e; }
+    return d || {};
+  }).finally(function () { clearTimeout(t); });
+}
+function apiGet() { return call(API + '?key=' + encodeURIComponent(pw)).then(function (d) { return (d.rows || []).map(clean); }); }
+function apiPost(o) { o.key = pw; return call(API, { method: 'POST', body: JSON.stringify(o) }); }
+function why(e) { return e.said ? 'the sheet said “' + e.said + '”' : 'no connection to the sheet'; }
+
+// Everything that touches the sheet waits its turn here, so two actions can never overlap.
+var queue = Promise.resolve();
+function enqueue(fn) { var s = session, p = queue.then(function () { if (s === session) return fn(); }); queue = p.catch(function () {}); return p; }
+
+function accept(rows) {
+  pins = rows; lastSync = Date.now(); ls('cache', JSON.stringify({ at: lastSync, rows: rows }));
+  setSync('Up to date · ' + clock(lastSync)); render();
+  if (!fitted && active().some(function (p) { return p.ok; })) { fitted = true; fitAll(); }
+}
+function failed(e) {
+  if (e.said === 'auth') { signOut('The team password was not accepted. Please enter it again.'); return; }
+  setSync((e.said ? 'The sheet has a problem (' + e.said + ')' : 'No connection') + (lastSync ? ' · showing list from ' + clock(lastSync) : '') + '. Tap Refresh to retry.');
+}
 function load() {
-  if (API.indexOf('PASTE_') === 0) { setSync('Setup not finished: add the Web App URL in index.html.'); return Promise.resolve(); }
-  setSync('Syncing…');
-  return apiGet().then(function (d) {
-    if (d.error) { pw = ''; ls('pw', ''); showLogin('Wrong password. Try again.'); return; }
-    pins = d.rows || [];
-    setSync('Synced · ' + pins.length + ' customers · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    render();
-    if (!fitted && pins.length) { fitAll(); fitted = true; }
-  }).catch(function () { setSync('Cannot reach the sheet. Check your connection and tap Refresh.'); });
+  return enqueue(function () {
+    var s = session, unsent = null; setSync('Updating…');
+    // A new customer the sheet refuses must not stop the list from refreshing.
+    return send().catch(function (e) { if (e.said === 'auth') throw e; unsent = e; }).then(apiGet).then(function (rows) {
+      if (s === session && !busy) accept(rows);
+      if (s === session && unsent) setSync('New customers not sent yet: ' + why(unsent) + '. Tap Refresh to retry.');
+    }).catch(function (e) { if (s === session) failed(e); });
+  });
+}
+
+// New customers wait in an outbox on this device until the sheet confirms them.
+function keepOutbox() { ls('outbox', JSON.stringify(outbox)); }
+function send() {
+  if (!outbox.length) return Promise.resolve();
+  var s = session, retry = outbox.some(function (p) { return p.tried; });
+  // After a dropped connection the sheet may already have them: look before sending again.
+  return (retry ? apiGet() : Promise.resolve([])).then(function (rows) {
+    if (s !== session) return;
+    outbox = outbox.filter(function (p) { return !(p.tried && rows.some(function (r) { return same(r, p); })); });
+    var batch = outbox.slice(); batch.forEach(function (p) { p.tried = true; }); keepOutbox();
+    if (!batch.length) return;
+    return apiPost({ action: 'add', pins: batch.map(function (p) { return { name: p.name, lat: p.lat, lng: p.lng, visited: p.visited, by: p.by }; }) }).then(function () {
+      outbox = outbox.filter(function (p) { return batch.indexOf(p) < 0; }); keepOutbox();
+    });
+  });
+}
+function addPins(list) {
+  list.forEach(function (p) { p.row = 'new-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7); p.ok = true; p.visited = !!p.visited; p.by = p.by || who(); });
+  outbox = outbox.concat(list); keepOutbox(); render();
+  return load().then(function () {
+    var left = list.filter(function (p) { return outbox.indexOf(p) > -1; }).length;
+    toast(left ? 'Kept on this device. It will be sent when the sheet can be reached.' : list.length === 1 ? 'Saved ' + list[0].name : 'Saved ' + list.length + ' customers');
+    return !left;
+  });
+}
+
+// Row numbers move when anyone deletes a customer, so find the right row again just before changing it.
+function change(p, body, undo) {
+  busy++; render();
+  return enqueue(function () {
+    return apiGet().then(function (rows) {
+      var hit = rows.filter(function (r) { return r.row === p.row && same(r, p); })[0], all = rows.filter(function (r) { return same(r, p); });
+      if (!hit && all.length === 1) hit = all[0];
+      if (!hit) { var e = new Error('changed'); e.changed = true; throw e; }
+      return apiPost(Object.assign({ row: hit.row }, body));
+    });
+  }).then(function () { return true; }, function (e) {
+    if (e.said === 'auth') { failed(e); return false; }
+    undo(); toast(e.changed ? p.name + ' was changed by someone else, so nothing was done.' : 'Not saved: ' + why(e) + '. Please try again.');
+    return false;
+  }).then(function (ok) { busy = Math.max(0, busy - 1); render(); if (!busy && pw) load(); return ok; });
+}
+function setVisited(p, v, quiet) {
+  p.visited = v;
+  change(p, { action: 'visited', visited: v }, function () { p.visited = !v; });
+  if (!quiet) toast(p.name + (v ? ' marked visited' : ' moved back to To visit'), 'Undo', function () {
+    var q = pins.filter(function (x) { return x.row === p.row && same(x, p); })[0] || pins.filter(function (x) { return same(x, p); })[0];
+    if (q) setVisited(q, !v, true);
+  });
+}
+function remove(p) {
+  if (!confirm('Delete ' + p.name + ' for the whole team? This cannot be undone.')) return;
+  if (outbox.indexOf(p) > -1) { outbox = outbox.filter(function (x) { return x !== p; }); keepOutbox(); render(); return; }
+  var at = pins.indexOf(p); pins = pins.filter(function (x) { return x !== p; });
+  change(p, { action: 'delete' }, function () { pins.splice(at, 0, p); }).then(function (ok) { if (ok) toast('Deleted ' + p.name); });
 }
 
 // ---- Map ----
 function initMap() {
-  if (map || typeof L === 'undefined') return;
-  map = L.map('map', { zoomControl: true }).setView([0, 0], 2);
+  if (map) return;
+  if (typeof L === 'undefined') { $('map').textContent = 'The map could not load. The list still works.'; return; }
+  map = L.map('map').setView([0, 0], 2);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
   layer = L.layerGroup().addTo(map);
+  map.on('click', function (e) { if (picking) { var c = e.latlng.wrap(); setDraft(c.lat, c.lng, 'Place chosen on the map'); stopPicking(); $('addform').scrollIntoView({ block: 'start' }); } });
 }
 function fitAll() {
   if (!map) return;
-  var pts = pins.map(function (p) { return [p.lat, p.lng]; });
+  var pts = active().filter(function (p) { return p.ok; }).map(function (p) { return [p.lat, p.lng]; });
   if (me) pts.push([me.lat, me.lng]);
   if (!pts.length) return;
   if (pts.length === 1) map.setView(pts[0], 16); else map.fitBounds(pts, { padding: [30, 30], maxZoom: 17 });
 }
-function drawMap() {
+function drawMap(order) {
   if (!map) return;
   layer.clearLayers();
-  pins.forEach(function (p) {
-    L.circleMarker([p.lat, p.lng], { radius: p.row === sel ? 13 : 9, color: '#fff', weight: 2, fillColor: p.visited ? '#16a34a' : '#dc2626', fillOpacity: 1 })
-      .bindTooltip(p.name).on('click', function () { sel = p.row; render(); }).addTo(layer);
+  active().forEach(function (p) {
+    if (!p.ok) return;
+    var wait = outbox.indexOf(p) > -1, n = order ? order.indexOf(p) + 1 : 0, size = p.row === sel ? 32 : 24;
+    var tip = document.createElement('span'); tip.textContent = p.name;
+    L.marker([p.lat, p.lng], { alt: p.name, zIndexOffset: p.row === sel ? 1000 : 0, icon: L.divIcon({ className: '', iconSize: [size, size],
+      html: '<div class="pin" style="width:' + size + 'px;height:' + size + 'px;background:' + (wait ? '#b45309' : p.visited ? '#15803d' : '#c2261f') + '">' + (p.visited ? '✓' : n || '') + '</div>' }) })
+      .bindTooltip(tip).on('click', function () { if (picking) return; choose(p, true); }).addTo(layer);
   });
 }
 function drawMe() {
   if (!map || !me) return;
-  if (!meDot) { meAcc = L.circle([me.lat, me.lng], { radius: me.acc, color: '#2563eb', weight: 1, fillOpacity: 0.12 }).addTo(map); meDot = L.circleMarker([me.lat, me.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map); }
-  else { meDot.setLatLng([me.lat, me.lng]); meAcc.setLatLng([me.lat, me.lng]); meAcc.setRadius(me.acc); }
+  if (!meDot) {
+    meAcc = L.circle([me.lat, me.lng], { radius: me.acc, color: '#2563eb', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
+    meDot = L.circleMarker([me.lat, me.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1, interactive: false }).addTo(map);
+  } else { meDot.setLatLng([me.lat, me.lng]); meAcc.setLatLng([me.lat, me.lng]); meAcc.setRadius(me.acc); }
+}
+function choose(p, fromMap) {
+  sel = !fromMap && sel === p.row ? null : p.row;
+  if (fromMap) { showTab('visits'); $('search').value = ''; $('person').value = ''; if (filter !== 'all' && (filter === 'done') !== p.visited) filter = 'all'; }
+  render();
+  if (sel === null) return;
+  if (fromMap) { var el = document.querySelector('.item.hl'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+  else if (map && p.ok) map.setView([p.lat, p.lng], Math.max(map.getZoom(), 16));
 }
 
-// ---- Render list ----
-function render() {
-  var vd = pins.filter(function (p) { return p.visited; }).length;
-  $('count').textContent = pins.length + (pins.length === 1 ? ' customer' : ' customers') + ' · ' + vd + ' visited';
-  var q = $('search').value.trim().toLowerCase();
-  var list = pins.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) > -1; });
-  if (me) list = list.slice().sort(function (a, b) { return dist(me, a) - dist(me, b); });
-  var L_ = $('list'); L_.innerHTML = '';
-  list.forEach(function (p) {
-    var d = me ? ' · ' + fmt(dist(me, p)) : '';
-    var el = document.createElement('div');
-    el.className = 'item' + (p.row === sel ? ' hl' : '') + (p.visited ? ' done' : '');
-    el.innerHTML = '<div class="info" data-f="' + p.row + '"><div class="n">' + esc(p.name) + '</div><div class="mute">' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + d + (p.by ? ' · by ' + esc(p.by) : '') + '</div></div>' +
-      '<div class="row" style="flex-wrap:nowrap"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '">Navigate</a>' +
-      '<button class="ghost sm" data-v="' + p.row + '">' + (p.visited ? 'Undo' : 'Visited') + '</button><button class="ghost sm" data-d="' + p.row + '">Delete</button></div>';
-    L_.appendChild(el);
+// ---- List ----
+function routeOrder(list) { // always go to the closest remaining stop
+  var left = list.filter(function (p) { return p.ok && !p.visited; }), out = [], at = me || left[0];
+  while (left.length) {
+    var best = 0; left.forEach(function (p, i) { if (dist(at, p) < dist(at, left[best])) best = i; });
+    at = left.splice(best, 1)[0]; out.push(at);
+  }
+  return out;
+}
+function shown(f) {
+  var q = $('search').value.trim().toLowerCase(), who_ = $('person').value;
+  return active().filter(function (p) {
+    return (!q || p.name.toLowerCase().indexOf(q) > -1) && (!who_ || (p.by || 'Not recorded') === who_) && (f === 'all' || p.visited === (f === 'done'));
   });
-  drawMap(); drawMe();
+}
+function people() {
+  var m = new Map();
+  active().forEach(function (p) { var k = p.by || 'Not recorded', x = m.get(k) || { done: 0, todo: 0 }; x[p.visited ? 'done' : 'todo']++; m.set(k, x); });
+  return Array.from(m).sort(function (a, b) { return a[0].localeCompare(b[0]); });
+}
+function itemHtml(p) {
+  var open = p.row === sel, wait = outbox.indexOf(p) > -1, id = esc(p.row);
+  var bits = [me && p.ok ? fmt(dist(me, p)) + ' away' : '', p.visited ? '✓ Visited' : 'To visit', p.by ? 'by ' + esc(p.by) : ''].filter(Boolean).join(' · ');
+  return '<div class="item' + (open ? ' hl' : '') + '"><button class="info" data-a="open" data-r="' + id + '" aria-expanded="' + open + '"><div class="n">' + esc(p.name) + '</div><div class="mute">' + bits + '</div>' +
+    (wait ? '<div class="mute warn">Not sent yet, kept on this device</div>' : '') + (p.ok ? '' : '<div class="mute warn">No valid map position in the sheet</div>') + '</button><div class="acts">' +
+    (p.ok ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + navUrl(p) + '">Navigate</a>' : '') +
+    (wait ? '' : '<button class="ghost" data-a="visit" data-r="' + id + '">' + (p.visited ? 'Not visited' : 'Mark visited') + '</button>') + '</div>' +
+    (open ? '<div class="acts">' + (p.ok ? '<button class="ghost" data-a="share" data-r="' + id + '">Share place</button>' : '') + '<button class="danger" data-a="del" data-r="' + id + '">Delete</button></div>' : '') + '</div>';
+}
+var lastHtml = '';
+function render() {
+  var all = active(), done = all.filter(function (p) { return p.visited; }).length, pc = all.length ? Math.floor(100 * done / all.length) : 0;
+  $('count').textContent = done + ' of ' + all.length + ' visited'; $('pct').textContent = (all.length - done) + ' to visit'; $('bar').style.width = pc + '%';
+  var ppl = people(), cur = $('person').value;
+  $('person').innerHTML = '<option value="">Everyone</option>' + ppl.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[0]) + '</option>'; }).join('');
+  $('person').value = cur; if ($('person').selectedIndex < 0) $('person').value = '';
+  $('team').innerHTML = ppl.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + x[1].done + '</td><td>' + x[1].todo + '</td></tr>'; }).join('');
+  [['todo', 'To visit'], ['done', 'Visited'], ['all', 'All']].forEach(function (f) {
+    var b = document.querySelector('[data-f="' + f[0] + '"]'); b.textContent = f[1] + ' ' + shown(f[0]).length; b.setAttribute('aria-pressed', filter === f[0]);
+  });
+
+  var list = shown(filter), sort = $('sort').value, order = null, far = function (p) { return p.ok ? dist(me, p) : Infinity; };
+  if (sort === 'name') list.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  else if (sort === 'new') list = list.slice(0).sort(function (a, b) { return (outbox.indexOf(b) > -1) - (outbox.indexOf(a) > -1) || b.row - a.row; });
+  else if (sort === 'route') { order = routeOrder(list); list = order.concat(list.filter(function (p) { return order.indexOf(p) < 0; })); }
+  else if (me) list.sort(function (a, b) { var x = far(a), y = far(b); return x === y ? 0 : x - y; });
+
+  var html = list.map(itemHtml).join('') || '<p class="mute">' + (!all.length ? (lastSync ? 'No customers yet. Tap “Add new” to pin the first one.' : 'Loading customers…') :
+    filter === 'todo' && !$('search').value && !$('person').value ? 'Everyone has been visited. Well done!' : 'No customers match. Try “All” or clear the search.') + '</p>';
+  if (html !== lastHtml) { // leave the list alone when nothing changed, so taps are not lost
+    var f = document.activeElement, k = f && f.getAttribute('data-a'), r = f && f.getAttribute('data-r');
+    $('list').innerHTML = lastHtml = html;
+    if (k) Array.from($('list').querySelectorAll('[data-a="' + k + '"]')).some(function (x) { if (x.getAttribute('data-r') === r) { x.focus({ preventScroll: true }); return true; } });
+  }
+  var stops = me ? order || routeOrder(shown('todo')) : [];
+  stops = stops.filter(function (p) { return outbox.indexOf(p) < 0; });
+  $('next').hidden = !stops.length;
+  if (stops.length) {
+    var n = stops[0], part = stops.slice(0, ROUTE_STOPS), last = part[part.length - 1];
+    $('nextname').textContent = n.name + ' · ' + fmt(dist(me, n)); $('nextgo').href = navUrl(n); $('nextdone').onclick = function () { setVisited(n, true); };
+    $('route').hidden = part.length < 2; $('route').textContent = 'Open route for next ' + part.length + ' stops';
+    $('route').onclick = function () { window.open(navUrl(last) + '&waypoints=' + encodeURIComponent(part.slice(0, -1).map(function (p) { return p.lat + ',' + p.lng; }).join('|')), '_blank', 'noopener'); };
+  }
+  drawMap(order); drawMe();
 }
 $('list').onclick = function (e) {
-  var t = e.target, row;
-  if ((row = t.getAttribute('data-v'))) {
-    var p = pins.filter(function (x) { return String(x.row) === row; })[0]; if (!p) return;
-    p.visited = !p.visited; render();
-    apiPost({ action: 'visited', row: p.row, visited: p.visited }).catch(function () { setSync('Could not save. Tap Refresh.'); });
-  } else if ((row = t.getAttribute('data-d'))) {
-    var q = pins.filter(function (x) { return String(x.row) === row; })[0]; if (!q) return;
-    if (!confirm('Delete ' + q.name + '?')) return;
-    pins = pins.filter(function (x) { return x !== q; }); render();
-    apiPost({ action: 'delete', row: q.row }).catch(function () { setSync('Could not delete. Tap Refresh.'); });
-  } else {
-    var info = t.closest('.info');
-    if (info) { sel = Number(info.getAttribute('data-f')); var s = pins.filter(function (x) { return x.row === sel; })[0]; render(); if (s && map) map.setView([s.lat, s.lng], 17); }
-  }
+  var b = e.target.closest('[data-a]'); if (!b) return;
+  var p = active().filter(function (x) { return String(x.row) === b.getAttribute('data-r'); })[0], a = b.getAttribute('data-a'); if (!p) return;
+  if (a === 'open') choose(p); else if (a === 'visit') setVisited(p, !p.visited); else if (a === 'del') remove(p);
+  else share(p.name + '\nhttps://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng);
 };
-$('search').oninput = render;
+document.querySelector('.chips').onclick = function (e) { var f = e.target.getAttribute('data-f'); if (f) { filter = f; render(); } };
+$('search').oninput = $('person').onchange = $('sort').onchange = render;
+$('sort').addEventListener('change', function () { if (!me && /near|route/.test($('sort').value)) toast('Turn on “Use my location” to order from where you are.'); });
 
-// ---- Adding ----
-function who() { return $('by').value.trim() || 'team'; }
-function addPins(list) {
-  list.forEach(function (p) { p.by = who(); });
-  setSync('Saving…');
-  return apiPost({ action: 'add', pins: list }).then(function (d) {
-    if (d.error) { setSync('Not saved: ' + d.error); return; }
-    return load();
-  }).catch(function () { setSync('Could not save. Check connection.'); });
+// ---- Tabs ----
+function showTab(t) {
+  ['visits', 'add', 'team'].forEach(function (x) { $('tab-' + x).hidden = x !== t; document.querySelector('[data-tab="' + x + '"]').setAttribute('aria-pressed', x === t); });
+  if (t !== 'add') stopPicking();
 }
-$('pin').onclick = function () {
+document.querySelector('.tabs').onclick = function (e) { var t = e.target.getAttribute('data-tab'); if (t) showTab(t); };
+
+// ---- Adding one customer ----
+function who() { return $('by').value.trim() || 'team'; }
+function setDraft(lat, lng, how) {
+  draft = lat === null ? null : { lat: +lat.toFixed(6), lng: +lng.toFixed(6) };
+  $('place').textContent = draft ? '✓ ' + how + ' (' + draft.lat.toFixed(5) + ', ' + draft.lng.toFixed(5) + ')' : how || 'No place chosen yet.';
+  if (draftDot) { map.removeLayer(draftDot); draftDot = null; }
+  if (draft && map) { draftDot = L.circleMarker([draft.lat, draft.lng], { radius: 12, color: '#b45309', weight: 4, fillOpacity: 0.2, interactive: false }).addTo(map); map.setView([draft.lat, draft.lng], Math.max(map.getZoom(), 16)); }
+}
+function stopPicking() { picking = false; $('pickbar').hidden = true; $('map').classList.remove('pick'); }
+$('pick').onclick = function () { if (!map) { toast('The map is not available right now.'); return; } picking = true; $('pickbar').hidden = false; $('map').classList.add('pick'); $('mapcard').scrollIntoView({ block: 'start' }); };
+$('pickcancel').onclick = stopPicking;
+$('here').onclick = function () {
+  if (!navigator.geolocation) { $('place').textContent = 'This browser cannot find your location. Choose on the map instead.'; return; }
+  setDraft(null, null, 'Finding you…'); $('ll').value = ''; stopPicking(); $('here').disabled = true;
+  navigator.geolocation.getCurrentPosition(function (p) {
+    $('here').disabled = false; var acc = Math.round(p.coords.accuracy);
+    setDraft(p.coords.latitude, p.coords.longitude, 'Your location, accurate to about ' + acc + ' m' + (acc > 60 ? '. That is rough: wait a moment and try again, or choose on the map' : ''));
+  }, function (e) { $('here').disabled = false; setDraft(null, null, geoError(e)); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+};
+function parsePlace(t) {
+  t = t.trim(); try { t = decodeURIComponent(t); } catch (e) {}
+  var n = '(-?\\d{1,3}(?:\\.\\d+)?)', m;
+  if (/^https?:/i.test(t)) m = t.match(new RegExp('!3d' + n + '!4d' + n)) || t.match(new RegExp('[?&](?:q|query|ll|destination)=(?:loc:)?' + n + ',[ +]*' + n)) || t.match(new RegExp('/(?:place|search)/' + n + ',[ +]*' + n)) || t.match(new RegExp('@' + n + ',' + n));
+  else m = t.match(new RegExp('^\\(?\\s*' + n + '\\s*[, ]\\s*' + n + '\\s*\\)?$'));
+  return m && okPlace(+m[1], +m[2]) ? { lat: +m[1], lng: +m[2] } : null;
+}
+$('ll').oninput = function () {
+  var t = $('ll').value; if (!t.trim()) { setDraft(null, null); return; }
+  var p = parsePlace(t); stopPicking();
+  if (p) setDraft(p.lat, p.lng, 'Place found');
+  else setDraft(null, null, /goo\.gl/i.test(t) ? 'Short links do not contain the place. Open the link in a browser, then copy the long address from the top.' : 'That does not contain a place yet. Example: 11.55, 104.92');
+};
+function twin(p, near) { // same name, or practically the same spot
+  return active().filter(function (x) { return (x.name.toLowerCase() === p.name.toLowerCase() && (!near || (x.ok && dist(x, p) < 30))) || (!near && x.ok && dist(x, p) < 15); })[0];
+}
+$('addform').onsubmit = function (e) {
+  e.preventDefault();
   var n = $('name').value.trim();
-  if (!me) { $('status').textContent = 'Start live location first.'; return; }
-  if (!n) { $('name').focus(); return; }
-  addPins([{ name: n, lat: me.lat, lng: me.lng }]); $('name').value = '';
+  if (!n) { toast('Please enter the customer’s name.'); $('name').focus(); return; }
+  if (!draft) { toast('Please choose where the customer is.'); return; }
+  var p = { name: n, lat: draft.lat, lng: draft.lng }, t = twin(p);
+  if (t && !confirm(t.name + ' is already on the list' + (t.ok ? ', ' + fmt(dist(t, p)) + ' from this place' : '') + '. Add ' + n + ' anyway?')) return;
+  addPins([p]); $('name').value = ''; $('ll').value = ''; setDraft(null, null);
 };
-$('addll').onclick = function () {
-  var m = $('ll').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
-  if (!m) { $('ll').focus(); return; }
-  addPins([{ name: $('name').value.trim() || 'Customer ' + (pins.length + 1), lat: +m[1], lng: +m[2] }]);
-  $('ll').value = ''; $('name').value = '';
-};
-$('doimp').onclick = function () {
-  var list = [];
-  $('imp').value.split(/\r?\n/).forEach(function (l) {
-    var m = l.match(/^\s*"?(.*?)"?\s*[,;\t]\s*(-?\d+(?:\.\d+)?)\s*[,;\t ]\s*(-?\d+(?:\.\d+)?)\s*(?:[,;\t]\s*(\w+))?\s*$/);
-    if (m && m[1]) list.push({ name: m[1], lat: +m[2], lng: +m[3], visited: /^(visited|1|true|yes)$/i.test(m[4] || '') });
+
+// ---- Import and backup ----
+function parseList(text) {
+  var good = [], bad = [], dup = 0;
+  text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach(function (l, i) {
+    if (!l.trim() || (i === 0 && /^"?name"?\s*[,;\t]/i.test(l) && !/\d/.test(l))) return;
+    var m = l.match(/^\s*(?:"((?:[^"]|"")*)"|(.*?))\s*[,;\t]\s*"?(-?\d+(?:\.\d+)?)"?\s*[,;\t ]\s*"?(-?\d+(?:\.\d+)?)"?\s*(?:[,;\t]\s*"?(\w*)"?\s*)?(?:[,;\t]\s*(?:"((?:[^"]|"")*)"|([^,;\t"]*))\s*)?$/);
+    var unq = function (a, b) { return (a !== undefined ? a.replace(/""/g, '"') : b || '').replace(/^'(?=[=+\-@])/, '').trim(); };
+    var p = m && { name: unq(m[1], m[2]), lat: +m[3], lng: +m[4], visited: /^(visited|1|true|yes)$/i.test(m[5] || ''), by: unq(m[6], m[7]) };
+    if (!p || !p.name || !okPlace(p.lat, p.lng)) bad.push(i + 1);
+    else if (twin(p, true) || good.some(function (g) { return g.name.toLowerCase() === p.name.toLowerCase() && dist(g, p) < 30; })) dup++;
+    else good.push(p);
   });
-  $('impmsg').textContent = list.length ? 'Importing ' + list.length + '…' : 'No valid lines found';
-  if (list.length) addPins(list).then(function () { $('imp').value = ''; $('impmsg').textContent = 'Imported ' + list.length; });
+  return { good: good, bad: bad, dup: dup };
+}
+function preview() {
+  var t = $('imp').value, r = parseList(t);
+  $('impmsg').textContent = !t.trim() ? '' : [r.good.length + ' ready to import', r.dup ? r.dup + ' already on the list, will be skipped' : '', r.bad.length ? 'could not read line ' + r.bad.slice(0, 8).join(', ') + (r.bad.length > 8 ? ' and more' : '') : ''].filter(Boolean).join(' · ');
+  $('doimp').disabled = !r.good.length; $('doimp').textContent = r.good.length ? 'Import ' + r.good.length : 'Import';
+  return r;
+}
+$('imp').oninput = preview;
+$('file').onchange = function () { var f = $('file').files[0]; if (f) f.text().then(function (t) { $('imp').value = t; $('file').value = ''; preview(); }); };
+$('doimp').onclick = function () { var r = preview(); if (!r.good.length) return; $('imp').value = ''; preview(); addPins(r.good); };
+function csv() {
+  var q = function (s) { return '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"'; };
+  return 'name,lat,lng,visited,pinned_by\n' + active().map(function (p) { return [q(p.name), p.ok ? p.lat : '', p.ok ? p.lng : '', p.visited ? 'visited' : '', q(p.by)].join(','); }).join('\n');
+}
+function copyText(t, ok) {
+  var no = function () { toast('This browser blocked copying.'); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast(ok); }, no); else no();
+}
+function share(t) {
+  if (navigator.share) navigator.share({ text: t }).catch(function (e) { if (e.name !== 'AbortError') copyText(t, 'Copied. Paste it into any chat.'); });
+  else copyText(t, 'Copied. Paste it into any chat.');
+}
+$('copy').onclick = function () { copyText(csv(), 'List copied'); };
+$('download').onclick = function () {
+  var a = document.createElement('a'), d = new Date(); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv()], { type: 'text/csv' }));
+  a.download = 'customers-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
 };
-$('copy').onclick = function () {
-  var t = 'name,lat,lng,visited\n' + pins.map(function (p) { return '"' + p.name.replace(/"/g, '""') + '",' + p.lat + ',' + p.lng + ',' + (p.visited ? 'visited' : ''); }).join('\n');
-  try { navigator.clipboard.writeText(t).then(function () { $('copy').textContent = 'Copied'; }, function () { $('copy').textContent = 'Blocked'; }); } catch (e) { $('copy').textContent = 'Blocked'; }
-  setTimeout(function () { $('copy').textContent = 'Copy CSV'; }, 1500);
+$('summary').onclick = function () {
+  var all = active(), done = all.filter(function (p) { return p.visited; }).length;
+  share('Customer visits, ' + new Date().toLocaleDateString() + '\n' + done + ' of ' + all.length + ' visited, ' + (all.length - done) + ' to visit' + people().map(function (x) { return '\n' + x[0] + ': ' + x[1].done + ' visited, ' + x[1].todo + ' to visit'; }).join(''));
 };
 
 // ---- Live location ----
+function geoError(e) {
+  return e.code === 1 ? 'Location is blocked. Allow location for this site in your browser settings, then try again.' : 'Your location could not be found. Go outside or near a window and try again.';
+}
 $('live').onclick = function () {
   if (!navigator.geolocation) { $('status').textContent = 'Location is not supported on this browser.'; return; }
-  $('status').textContent = 'Finding you…';
+  $('status').textContent = 'Finding you…'; if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition(function (p) {
-    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
-    $('status').textContent = 'Live: ' + me.lat.toFixed(5) + ', ' + me.lng.toFixed(5) + ' (±' + Math.round(me.acc) + ' m)';
-    $('live').style.display = 'none'; $('stop').style.display = '';
-    var first = !meDot; drawMe(); if (first && !pins.length && map) map.setView([me.lat, me.lng], 16);
-    render();
-  }, function (e) {
-    $('status').textContent = 'Could not get location (' + e.message + '). Allow location for this site in your browser settings.';
-  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    var first = !me; me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+    $('status').textContent = 'Location is on, accurate to about ' + Math.round(me.acc) + ' m.';
+    $('live').hidden = true; $('stop').hidden = false; drawMe();
+    if (first && map) fitAll();
+    if (first || dist(me, lastDrawn) > 15) { lastDrawn = me; render(); }
+  }, function (e) { $('status').textContent = geoError(e); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 };
 $('stop').onclick = function () {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null; me = null;
   if (meDot) { map.removeLayer(meDot); map.removeLayer(meAcc); meDot = meAcc = null; }
-  $('stop').style.display = 'none'; $('live').style.display = ''; $('status').textContent = 'Location is off.'; render();
+  $('stop').hidden = true; $('live').hidden = false; $('status').textContent = 'Location is off.'; render();
 };
 $('fit').onclick = fitAll;
 $('refresh').onclick = load;
 
+// ---- Sign in and out ----
+function showApp() {
+  $('login').hidden = true; $('app').hidden = false; $('refresh').hidden = false; initMap(); if (map) map.invalidateSize(); render();
+}
+function signOut(msg) {
+  session++; pw = ''; ls('pw', null); ls('cache', null); pins = []; busy = 0; lastSync = 0; fitted = false; sel = null; $('stop').click();
+  $('app').hidden = true; $('refresh').hidden = true; $('login').hidden = false; $('toast').hidden = true; $('loginmsg').textContent = msg || ''; setSync(''); $('pw').value = '';
+}
+$('signout').onclick = function () {
+  if (outbox.length && !confirm(outbox.length + ' new customer(s) have not been sent to the sheet yet. Sign out and lose them?')) return;
+  outbox = []; ls('outbox', null); signOut();
+};
+$('login').onsubmit = function (e) {
+  e.preventDefault(); var v = $('pw').value; if (!v) return;
+  pw = v; $('go').disabled = true; $('go').textContent = 'Checking…'; $('loginmsg').textContent = '';
+  apiGet().then(function (rows) { ls('pw', v); $('pw').value = ''; showApp(); accept(rows); if (outbox.length) load(); }, function (e) {
+    pw = ''; $('loginmsg').textContent = e.said === 'auth' ? 'Wrong password. Try again.' : 'Could not sign in: ' + why(e) + '. Try again.';
+  }).then(function () { $('go').disabled = false; $('go').textContent = 'Open'; });
+};
+
 // ---- Start ----
 $('by').value = ls('by');
-$('by').onchange = function () { ls('by', $('by').value); };
-$('go').onclick = function () {
-  var v = $('pw').value; if (!v) return;
-  pw = v; ls('pw', v); showApp(); load();
-};
-$('pw').onkeydown = function (e) { if (e.key === 'Enter') $('go').click(); };
-if (pw) { showApp(); load(); } else { showLogin(); }
-setInterval(function () { if (!document.hidden && pw && $('app').style.display !== 'none') load(); }, 45000);
+$('by').onchange = function () { ls('by', $('by').value.trim()); };
+if (pw) {
+  var saved = lsJson('cache', null);
+  if (saved && saved.rows) { pins = saved.rows.map(clean); lastSync = saved.at; }
+  showApp(); if (pins.length) { fitted = true; fitAll(); }
+  load();
+} else $('login').hidden = false;
+setInterval(function () { if (!document.hidden && pw && !busy) load(); }, 45000);
+window.addEventListener('online', function () { if (pw) load(); });
 </script>
 </body>
 </html>
