@@ -139,7 +139,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
         </select>
       </div>
       <select id="kind" class="mt" aria-label="Show which customers" hidden>
-        <option value="">All customers</option><option value="owe">Owes money</option><option value="due">Follow-up due</option><option value="quiet">Not bought for 14 days</option>
+        <option value="">All customers</option><option value="owe" data-money>Owes money</option><option value="due">Follow-up due</option><option value="quiet" data-money>Not bought for 14 days</option>
         <option value="Current">Current customers</option><option value="Old">Old customers</option><option value="Prospect">Prospects</option>
       </select>
       <div id="list" class="mt"></div>
@@ -174,9 +174,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
     </div>
     <div class="card"><h2>Progress by person</h2><table><thead><tr><th>Pinned by</th><th>Visited</th><th>To visit</th></tr></thead><tbody id="team"></tbody></table>
       <button class="ghost mt" id="summary" style="width:100%">Share progress summary</button></div>
-    <div class="card"><h2>Backup</h2><p class="mute">Saves the whole list as a file that opens in Excel or Google Sheets. It holds customer details, so keep it private.</p>
+    <div class="card" id="backup"><h2>Backup</h2><p class="mute">Saves the whole list as a file that opens in Excel or Google Sheets. It holds customer details, so keep it private.</p>
       <div class="row"><button class="ghost" id="download">Download list</button><button class="ghost" id="copy">Copy list</button></div></div>
-    <div class="card"><h2>Import customers</h2>
+    <div class="card" id="import"><h2>Import customers</h2>
       <p class="mute">One customer per line: name, latitude, longitude. You can add “visited” at the end. Customers already on the list are skipped.</p>
       <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" aria-label="Choose a list file">
       <textarea id="imp" class="mt" aria-label="Customers to import" placeholder="Sample Shop, 11.55, 104.92"></textarea>
@@ -242,7 +242,7 @@ var pw = ls('pw'), pins = [], outbox = lsJson('outbox', []), me = null, lastDraw
 var map = null, layer = null, meDot = null, meAcc = null, draftDot = null, draft = null, picking = false;
 // CRM data. What the sheet last said is kept in `server`; changes not sent yet wait in `ops` and are laid on top.
 var PRICE_PICKUP = 1800, PRICE_DELIVERY = 1900, QUIET_DAYS = 14;
-var server = { rows: [] }, crm = false, sales = [], visits = [], stats = {}, ops = lsJson('ops', []), openId = null, payHow = 'all';
+var server = { rows: [] }, crm = false, driver = false, sales = [], visits = [], stats = {}, ops = lsJson('ops', []), openId = null, payHow = 'all';
 var filter = 'todo', busy = 0, session = 0, lastSync = 0, toastTimer = null;
 var ROUTE_STOPS = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 4 : 10; // Google Maps allows fewer stops on phones
 
@@ -277,7 +277,7 @@ function int(v) { var n = Number(String(v).replace(/[,\s៛]/g, '').replace(/[�
 function kindOf(p) { return p.status || (/prospect/i.test(p.name) ? 'Prospect' : /\bold\b/i.test(p.name) ? 'Old' : /customer/i.test(p.name) ? 'Current' : ''); }
 
 function rebuild() {
-  pins = server.rows.map(function (p) { return Object.assign({}, p); }); sales = (server.sales || []).slice(); visits = (server.visits || []).slice(); crm = !!server.crm;
+  pins = server.rows.map(function (p) { return Object.assign({}, p); }); sales = (server.sales || []).slice(); visits = (server.visits || []).slice(); crm = !!server.crm; driver = server.role === 'driver';
   ops.forEach(function (o) {
     var p = pins.filter(function (x) { return x.id && x.id === o.id; })[0];
     if (o.action === 'sale') { if (!sales.some(function (x) { return x.id === o.sale.id; })) sales.push(Object.assign({ wait: true }, o.sale)); }
@@ -316,7 +316,7 @@ function call(url, opt) {
     return d || {};
   }).finally(function () { clearTimeout(t); });
 }
-function apiGet() { return call(API + '?key=' + encodeURIComponent(pw)).then(function (d) { return { rows: (d.rows || []).map(clean), sales: d.sales || [], visits: d.visits || [], crm: !!d.crm }; }); }
+function apiGet() { return call(API + '?key=' + encodeURIComponent(pw)).then(function (d) { return { rows: (d.rows || []).map(clean), sales: d.sales || [], visits: d.visits || [], crm: !!d.crm, role: d.role || '' }; }); }
 function apiPost(o) { o.key = pw; return call(API, { method: 'POST', body: JSON.stringify(o) }); }
 function why(e) { return e.said ? 'the sheet said “' + e.said + '”' : 'no connection to the sheet'; }
 
@@ -491,8 +491,8 @@ function itemHtml(p) {
     (wait ? '<div class="mute warn">Not sent yet, kept on this device</div>' : '') + (p.ok ? '' : '<div class="mute warn">No valid map position in the sheet</div>') + '</button><div class="acts">' +
     (p.ok ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + navUrl(p) + '">Navigate</a>' : '') +
     (wait ? '' : '<button class="ghost" data-a="visit" data-r="' + id + '">' + (p.visited ? 'Not visited' : 'Mark visited') + '</button>') + '</div>' +
-    (crm && p.id ? '<div class="acts"><button data-a="crm" data-r="' + id + '">Sale and history</button></div>' : '') +
-    (open ? '<div class="acts">' + (p.ok ? '<button class="ghost" data-a="share" data-r="' + id + '">Share place</button>' : '') + '<button class="danger" data-a="del" data-r="' + id + '">Delete</button></div>' : '') + '</div>';
+    (crm && p.id ? '<div class="acts"><button data-a="crm" data-r="' + id + '">' + (driver ? 'Details and visits' : 'Sale and history') + '</button></div>' : '') +
+    (open ? '<div class="acts">' + (p.ok ? '<button class="ghost" data-a="share" data-r="' + id + '">Share place</button>' : '') + (driver && !wait ? '' : '<button class="danger" data-a="del" data-r="' + id + '">Delete</button>') + '</div>' : '') + '</div>';
 }
 var lastHtml = '';
 function render() {
@@ -529,7 +529,10 @@ function render() {
     $('route').onclick = function () { window.open(navUrl(last) + '&waypoints=' + encodeURIComponent(part.slice(0, -1).map(function (p) { return p.lat + ',' + p.lng; }).join('|')), '_blank', 'noopener'); };
   }
   drawMap(order); drawMe();
-  $('kind').hidden = !crm; $('reports').hidden = !crm; $('nocrm').hidden = crm; if (crm) { report(); if (openId) showCust(); }
+  $('kind').hidden = !crm; $('reports').hidden = !crm || driver; $('nocrm').hidden = crm; $('saleform').hidden = $('c-stats').hidden = $('backup').hidden = $('import').hidden = driver;
+  Array.from(document.querySelectorAll('[data-money]')).forEach(function (o) { o.hidden = o.disabled = driver; });
+  document.querySelector('[data-tab="team"]').textContent = driver ? 'Progress' : 'Reports';
+  if (crm) { if (!driver) report(); if (openId) showCust(); }
 }
 $('list').onclick = function (e) {
   var b = e.target.closest('[data-a]'); if (!b) return;
@@ -557,7 +560,7 @@ function showCust() {
   $('c-call').hidden = !p.phone; $('c-call').href = 'tel:' + p.phone.replace(/[^+\d]/g, ''); $('c-nav').hidden = !p.ok; $('c-nav').href = navUrl(p);
   $('c-stats').innerHTML = [['Owes · ជំពាក់', t.owes > 0 ? '<span class="owe">' + riel(t.owes) + '</span>' : t.owes < 0 ? 'Paid ahead ' + riel(-t.owes) : 'Nothing'], ['Last bought', t.last ? ago(t.last) : 'Never'], ['Total bought', riel(t.spent)], ['Packs bought', t.packs.toLocaleString('en-US')]]
     .map(function (x) { return '<div class="stat"><span class="mute">' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
-  $('payform').hidden = !(t.owes > 0); $('p-owes').textContent = 'Owes ' + riel(t.owes); $('editform').hidden = $('visitform').hidden = wait;
+  $('payform').hidden = !(t.owes > 0); $('p-owes').textContent = 'Owes ' + riel(t.owes); $('editform').hidden = wait || driver; $('visitform').hidden = wait;
   var h = sales.filter(function (x) { return x.cid === p.id; }).map(function (x) {
     var packs = [x.pickup ? x.pickup + ' packs picked up' : '', x.delivery ? x.delivery + ' packs delivered' : ''].filter(Boolean).join(', '), due = x.amount - x.paid;
     var line = x.amount || packs ? (packs || 'Sale') + ' · ' + riel(x.amount) + (due > 0 ? ' · <span class="owe">' + (x.paid ? 'paid ' + riel(x.paid) + ', ' : '') + riel(due) + ' on credit' + '</span>' : ' · paid') : 'Paid ' + riel(x.paid) + ' of debt';
@@ -565,7 +568,7 @@ function showCust() {
   }).concat(visits.filter(function (x) { return x.cid === p.id; }).map(function (x) { return { d: x.date, id: x.id, k: 'visit', h: 'Visited', x: x }; }));
   h = h.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.i - a.i; });
   $('c-hist').innerHTML = h.map(function (e) {
-    return '<div class="hist"><div><div>' + e.h + '</div><div class="mute">' + esc(e.d) + (e.x.by ? ' · by ' + esc(e.x.by) : '') + (e.x.note ? ' · ' + esc(e.x.note) : '') + (e.x.wait ? ' · <span class="warn">not sent yet</span>' : '') + '</div></div><button class="danger small" data-void="' + esc(e.id) + '" data-k="' + e.k + '">Remove</button></div>';
+    return '<div class="hist"><div><div>' + e.h + '</div><div class="mute">' + esc(e.d) + (e.x.by ? ' · by ' + esc(e.x.by) : '') + (e.x.note ? ' · ' + esc(e.x.note) : '') + (e.x.wait ? ' · <span class="warn">not sent yet</span>' : '') + '</div></div>' + (driver ? '' : '<button class="danger small" data-void="' + esc(e.id) + '" data-k="' + e.k + '">Remove</button>') + '</div>';
   }).join('') || '<p class="mute">Nothing recorded yet.</p>';
 }
 $('c-close').onclick = function () { $('cust').close(); };
@@ -763,6 +766,7 @@ function showApp() {
 }
 function signOut(msg) {
   session++; pw = ''; ls('pw', null); ls('cache', null); server = { rows: [] }; rebuild(); openId = null; if ($('cust').open) $('cust').close(); busy = 0; lastSync = 0; fitted = false; sel = null; $('stop').click();
+  ['sums', 'r-owe', 'r-due', 'r-quiet', 'r-top', 'c-stats', 'c-hist', 'c-sub', 'p-owes'].forEach(function (i) { $(i).textContent = ''; }); $('editform').reset(); // leave nothing behind for the next person
   $('app').hidden = true; $('refresh').hidden = true; $('login').hidden = false; $('toast').hidden = true; $('loginmsg').textContent = msg || ''; setSync(''); $('pw').value = '';
 }
 $('signout').onclick = function () {

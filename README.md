@@ -22,6 +22,11 @@ Packs are 12 bottles: 1,800៛ picked up, 1,900៛ delivered. The total can be c
 
 These need the sheet program in `backend/Code.gs`. Until it is installed the app works as a map and visit list.
 
+## Driver login
+
+A second password lets a driver see customers, navigate, call, add customers and record visits. Sales, debts, customer notes, editing, deleting and exports are left out, and the sheet never sends the money details to that phone.
+Set or change it in Apps Script: **Project Settings > Script properties > `DRIVER_PASSWORD`**. Remove it to switch the driver login off.
+
 ## Keep private
 
 This repository is public. Never upload a customer list or the team password here.

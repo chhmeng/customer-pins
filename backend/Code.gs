@@ -10,22 +10,31 @@ var SALES = ['id', 'customer_id', 'customer_name', 'date', 'pickup_packs', 'deli
 var VISITS = ['id', 'customer_id', 'customer_name', 'date', 'note', 'by', 'saved_at', 'deleted'];
 var NUMERIC = { lat: 1, lng: 1, visited: 1, pickup_packs: 1, delivery_packs: 1, amount: 1, paid: 1 };
 
-function doGet(e) { return answer(e && e.parameter && e.parameter.key, function (book) { return readAll(book); }); }
+function doGet(e) { return answer(e && e.parameter && e.parameter.key, function (book, driver) { return driver ? forDriver(readAll(book)) : readAll(book); }); }
 function doPost(e) {
   var d; try { d = JSON.parse(e.postData.contents); } catch (x) { return json({ error: 'bad request' }); }
-  return answer(d.key, function (book) { return act(book, d); });
+  return answer(d.key, function (book, driver) {
+    if (driver && d.action !== 'add' && d.action !== 'visited') throw refuse('not allowed with the driver password');
+    return act(book, d);
+  });
 }
 
 function answer(key, work) {
   if (!PASSWORD || PASSWORD === 'PUT-YOUR-TEAM-PASSWORD-HERE') return json({ error: 'password not set in the script' });
-  if (String(key || '') !== PASSWORD) return json({ error: 'auth' });
+  var given = String(key || ''), driver = given !== PASSWORD && !!given && given === driverPassword();
+  if (given !== PASSWORD && !driver) return json({ error: 'auth' });
   var lock = LockService.getScriptLock(); // one phone at a time, so nothing is overwritten
   if (!lock.tryLock(20000)) return json({ error: 'busy' });
   try {
-    var out = work(open());
+    var out = work(open(), driver);
     SpreadsheetApp.flush();
     return json(out);
   } catch (x) { return json({ error: String(x && x.message || x), refused: !!(x && x.refused) }); } finally { lock.releaseLock(); }
+}
+// The driver password is kept in Project Settings > Script properties > DRIVER_PASSWORD. Without one, there is no driver login.
+function driverPassword() { try { return PropertiesService.getScriptProperties().getProperty('DRIVER_PASSWORD') || ''; } catch (x) { return ''; } }
+function forDriver(all) { // sales, debts and private customer notes never leave the sheet for a driver
+  all.role = 'driver'; all.sales = []; all.rows.forEach(function (r) { r.note = ''; }); return all;
 }
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
